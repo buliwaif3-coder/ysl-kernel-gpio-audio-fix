@@ -4,6 +4,9 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 on:
   push:
     branches: [main]
+    paths:
+      - 'patches/**'
+      - 'running-4.19.config'
   workflow_dispatch:
 
 permissions:
