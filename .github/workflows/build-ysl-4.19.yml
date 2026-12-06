@@ -28,6 +28,13 @@ jobs:
         with:
           path: build-config
 
+      - name: Validate build scripts before any compilation
+        working-directory: build-config
+        run: |
+          bash -n ./build_ysl_4.19.sh
+          bash -n ./make_ysl_recovery_flashable_zip.sh
+          bash -n ./scripts/verify_ysl_audio_wiring.sh
+
       - name: Checkout exact kernel source
         uses: actions/checkout@v4
         with:
@@ -52,6 +59,7 @@ jobs:
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           : > .scmversion
+          git diff --check
 
       - name: Prepare build environment
         working-directory: build-config
@@ -93,7 +101,7 @@ jobs:
       - name: Upload Image.gz-dtb immediately
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-Image-gz-dtb
+          name: YSL-Image-gz-dtb-INTERMEDIATE-NOT-FLASHABLE
           path: build-config/early-artifact/Image.gz-dtb
           if-no-files-found: error
           retention-days: 14
