@@ -92,6 +92,7 @@ jobs:
       # Save as soon as the kernel image is complete, before modules/ZIP steps.
       # This makes the expensive Kbuild objects reusable even if packaging fails.
       - name: Save kernel build cache
+        if: always() && hashFiles('build-config/out-ysl-4.19/.config') != ''
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
