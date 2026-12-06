@@ -55,8 +55,8 @@ prepare_config() {
   cp "$BASE_DIR/running-4.19.config" "$OUT/.config"
   make -C "$SRC" O="$OUT" "${MAKE_VARS[@]}" olddefconfig
 
-  for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 \
-             CONFIG_MACH_XIAOMI_YSL CONFIG_BTFM_SLIM CONFIG_BTFM_SLIM_WCN3990; do
+  local required_symbols=(CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL CONFIG_BTFM_SLIM CONFIG_BTFM_SLIM_WCN3990)
+  for sym in "${required_symbols[@]}"; do
     grep -qx "${sym}=y" "$OUT/.config" || { echo "ERROR: required config ${sym}=y is missing." >&2; exit 3; }
   done
 
