@@ -56,6 +56,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
       - name: Verify YSL Bluetooth and GPIO139 audio wiring
+        working-directory: build-config
         run: |
           bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
 
