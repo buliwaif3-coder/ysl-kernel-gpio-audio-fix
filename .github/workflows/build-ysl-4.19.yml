@@ -5,8 +5,13 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/**'
       - 'patches/**'
       - 'running-4.19.config'
+      - 'build_ysl_4.19.sh'
+      - 'make_ysl_recovery_flashable_zip.sh'
+      - 'scripts/**'
+      - 'YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip'
   workflow_dispatch:
 
 permissions:
