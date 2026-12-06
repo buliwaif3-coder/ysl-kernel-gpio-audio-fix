@@ -36,9 +36,10 @@
  			SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
  			SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
  	SND_SOC_DAPM_PGA_E("LINEOUT PA", MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL,
- 			5, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
+-			5, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
 -			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
++			6, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
 +			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
  
  	SND_SOC_DAPM_MUX("EAR_S", SND_SOC_NOPM, 0, 0, ear_pa_mux),
- 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, spkr_mux),
+ 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, &spkr_mux),
