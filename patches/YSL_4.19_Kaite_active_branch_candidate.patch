@@ -42,4 +42,4 @@
 +			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
  
  	SND_SOC_DAPM_MUX("EAR_S", SND_SOC_NOPM, 0, 0, ear_pa_mux),
- 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, &spkr_mux),
+ 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, spkr_mux),
