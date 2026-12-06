@@ -59,9 +59,9 @@ prepare_config() {
   local input_hash saved_hash
   input_hash="$(
     {
-      sha256sum "$BASE_DIR/running-4.19.config" \
-        "$BASE_DIR/patches/YSL_4.19_Kaite_active_branch_candidate.patch" \
-        "$BASE_DIR/build_ysl_4.19.sh"
+      sha256sum "$BASE_DIR/running-4.19.config" | awk '{print $1}'
+      sha256sum "$BASE_DIR/patches/YSL_4.19_Kaite_active_branch_candidate.patch" | awk '{print $1}'
+      sha256sum "$BASE_DIR/build_ysl_4.19.sh" | awk '{print $1}'
       printf 'LLVM_VER=%s\nLOCALVERSION=%s\nEXPECTED=%s\n' \
         "$LLVM_VER" "$LOCALVERSION" "$EXPECTED"
     } | sha256sum | awk '{print $1}'
