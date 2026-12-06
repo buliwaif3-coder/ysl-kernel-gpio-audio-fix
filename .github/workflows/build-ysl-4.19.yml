@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
+            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
             llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
