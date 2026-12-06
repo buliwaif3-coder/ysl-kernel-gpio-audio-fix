@@ -1,0 +1,112 @@
+YSL KERNEL AUDIO AUDIT — 2026-12-06
+
+Target
+------
+Device: Xiaomi Redmi S2 / YSL
+Kernel source: Mika-Room/mi8953-kernel
+Pinned build commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+Expected release: 4.19.325-cip136-st20-perf-g1d8096f7bdf2
+
+Source archives reconstructed from Library uploads
+---------------------------------------------------
+Kaite 4.9 source:
+  Parts: kaite-4.9-part-1.bin, kaite-4.9-part-2.bin, kaite-4.9-part-3.bin
+  Concatenated archive SHA-256:
+  79bd38f1acebf47ff81accd462201b51e7fff3e3f4d8046190ce00d1e85e8523
+  unzip -t: PASS
+
+4.19 source snapshot:
+  Parts: msm-4.19-part-1.bin, msm-4.19-part-2.bin, msm-4.19-part-3.bin
+  Concatenated archive SHA-256:
+  036046eb93619802f4bbcabdd0c14c5c7654224bc610de0e00b69a6a6d05dd3e
+  unzip -t: PASS
+
+The GitHub Actions build is pinned to the exact commit above. The 4.19 archive
+is retained as a comparison snapshot; the workflow does not build from an
+unverified archive. Relevant source files were also fetched from the pinned
+GitHub commit.
+
+Findings
+--------
+
+A. Bluetooth SLIMbus
+- Kaite btfm_slim.c sets prop.dataf to NOT_DEFINED for 44.1/48/88.2/96 kHz
+  A2DP rates and LPCM_AUDIO for other rates, including SCO 8/16 kHz.
+- Pinned 4.19 btfm_slim.c used NOT_DEFINED unconditionally.
+- The backport changes only this rate-based dataf assignment.
+- The 4.19-specific chipset reset delay and feedback-channel NOT_DEFINED
+  override are preserved; the entire older Kaite btfm_slim.c is not copied.
+- Pinned target btfm_slim.c Git blob:
+  8c94431de2efabb565543327ed1171a8f0b3ba34
+
+B. Voice routing
+- The active YSL tree is techpack/audio-legacy/asoc:
+  techpack/audio-legacy/Makefile selects sdm450auto.conf for ARCH_MSM8953
+  and includes asoc/.
+- Kbuild links msm-pcm-routing-v2.o into platform_dlkm.o.
+- Pinned 4.19 already contains:
+  bt_sco_rx_voice_mixer_controls[] with CSVoice -> CS_VOICE;
+  tx_voice_mixer_controls[] with INTERNAL_BT_SCO_TX_Voice -> CS_VOICE;
+  Voice_Tx Mixer widget;
+  INTERNAL_BT_SCO_RX_Voice Mixer / CSVoice -> CS-VOICE_DL1;
+  Voice_Tx Mixer / INTERNAL_BT_SCO_TX_Voice -> INT_BT_SCO_TX;
+  CS-VOICE_UL1 <- Voice_Tx Mixer.
+- These controls/routes match the corresponding Kaite 4.9 definitions.
+- Do not add another Voice_Tx Mixer, duplicate CSVoice controls, or a
+  VOICEMMODE1_UL alias. The earlier 13-KB COMPLETE patch targets the
+  techpack/audio/asoc path, not the active MSM8953 audio-legacy path.
+
+C. YSL GPIO139 speaker PA
+- YSL audio DTS declares qcom,spk_ext_pa = <&tlmm 139 0x0>.
+- GPIO139 active/suspend pinctrl and spk_ext_pa_mtp helper are already present.
+- The helper's GPIO pulse sequence and delayed work are already present.
+- The active machine Kbuild links spk_ext_pa_mtp.o; SDM450 machine audio is
+  selected by sdm450auto.conf.
+- Kaite DAPM widget differences against pinned 4.19:
+    SPK PA: Kaite uses MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL bit 7;
+             pinned 4.19 used SND_SOC_NOPM.
+    LINEOUT PA: Kaite uses MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL bit 6 and
+                POST_PMU | PRE_PMD;
+                pinned 4.19 used bit 5 and POST_PMU | POST_PMD.
+    msm_anlg_cdc_codec_enable_lo_pa: Kaite closes GPIO/delayed work on
+                PRE_PMD; pinned 4.19 used POST_PMD.
+- Corrected patch changes all three differences. It does not duplicate the
+  GPIO139 helper or DTS.
+
+Corrected patch
+---------------
+Path:
+  patches/YSL_4.19_Kaite_active_branch_candidate.patch
+SHA-256:
+  fe1309736f3268d0a603ecb576550724cfedfaa914e72316a2a2c287e38e8456
+
+The patch was applied to an extracted copy of the 4.19 source snapshot with
+patch --dry-run and then applied successfully. Its two changed source files
+match the corresponding files from the pinned commit; GitHub Actions performs
+git apply --check against the pinned commit before compiling.
+
+Build/package safeguards
+------------------------
+- The workflow verifies the exact source commit and runs bash -n on build,
+  packaging, and preflight scripts.
+- The preflight verifies built-in BTFM SLIM and SDM450 audio configuration,
+  the active audio-legacy path, existing voice routes without duplicates,
+  GPIO139 and DAPM register/event values, and the AnyKernel3/Magisk template.
+- The early Image.gz-dtb artifact is explicitly named INTERMEDIATE-NOT-FLASHABLE.
+- The stale workflow that packaged run #8's already-built image has been
+  removed.
+- The Recovery ZIP packager now accepts only the complete build-output ZIP
+  containing Image.gz-dtb, kernel.config, System.map, BUILD_INFO.txt, and
+  modules_install output. A raw/old Image.gz-dtb cannot be packaged.
+- The AnyKernel ZIP uses device.name1=ysl, do.devicecheck=1, the non-slot boot
+  partition path, magiskboot, dump_boot/write_boot, and Magisk .backup/.magisk
+  metadata handling. do.modules=0 because the changed Bluetooth SLIM and
+  SDM450 audio paths are built into the kernel.
+
+Not yet established
+-------------------
+Source-level parity and package checks do not prove runtime behavior.
+The final kernel still requires on-device testing for:
+- Bluetooth HFP/SCO two-way call audio;
+- external speaker during screen-off speakerphone calls;
+- Magisk root preservation after Recovery flashing.
