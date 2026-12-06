@@ -1,3 +1,4 @@
+
 name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
@@ -12,13 +13,14 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
+
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v4
         with:
           path: build-config
 
-      - name: Checkout exact kernel source used by the running build
+      - name: Checkout exact kernel source
         uses: actions/checkout@v4
         with:
           repository: Mika-Room/mi8953-kernel
@@ -41,19 +43,36 @@ jobs:
         run: |
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
-          # The running kernel was built from this exact commit. Suppress the
-          # automatic git suffix because the build script supplies its exact
-          # known release suffix (-g1d8096f7bdf2).
           : > .scmversion
 
-      - name: Build kernel and modules
+      - name: Prepare build environment
+        working-directory: build-config
+        run: |
+          ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
+
+      - name: Build kernel Image.gz-dtb
         working-directory: build-config
         env:
           LLVM_VER: "13"
           JOBS: "4"
         run: |
-          ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
-          bash ./build_ysl_4.19.sh
+          bash ./build_ysl_4.19.sh kernel-only
+
+      - name: Upload Image.gz-dtb immediately
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-Image-gz-dtb
+          path: build-config/early-artifact/Image.gz-dtb
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build kernel modules
+        working-directory: build-config
+        env:
+          LLVM_VER: "13"
+          JOBS: "4"
+        run: |
+          bash ./build_ysl_4.19.sh modules-only
 
       - name: Package recovery-flashable AnyKernel ZIP
         working-directory: build-config
