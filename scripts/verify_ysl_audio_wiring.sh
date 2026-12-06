@@ -35,6 +35,8 @@ YSL_PINCTRL="$ROOT/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/pinctrl.dtsi"
 
 # Bluetooth SLIMbus format and the enum must both exist.
 contains "SCO uses LPCM in BTFM SLIM" "$BT" "SLIM_CH_DATAF_LPCM_AUDIO"
+contains "A2DP high-rate formats remain undefined" "$BT" "rates == 48000"
+contains "feedback channel keeps undefined format" "$BT" "prop.dataf = SLIM_CH_DATAF_NOT_DEFINED;"
 contains "SLIMbus LPCM enum exists" "$SLIM_HEADER" "SLIM_CH_DATAF_LPCM_AUDIO"
 
 # The target kernel already has the Kaite-compatible voice controls. Verify
@@ -64,4 +66,18 @@ contains "SPK PA uses the speaker driver register" "$ANALOG" 'SND_SOC_DAPM_PGA_E
 contains "speaker PA work scheduled from DAPM" "$ANALOG" "schedule_delayed_work(&pdata->pa_gpio_work"
 contains "speaker PA work cancelled on teardown" "$ANALOG" "cancel_delayed_work_sync(&pdata->pa_gpio_work);"
 
-echo "YSL audio wiring preflight passed. No duplicate voice mixer controls detected."
+# Verify the actual AnyKernel3 template, not just the helper script's filename.
+TEMPLATE="$BASE_DIR/YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip"
+[[ -s "$TEMPLATE" ]] || fail "AnyKernel3 template ZIP is missing"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+unzip -p "$TEMPLATE" anykernel.sh > "$TMP/anykernel.sh" || fail "cannot read anykernel.sh from template"
+unzip -p "$TEMPLATE" tools/ak3-core.sh > "$TMP/ak3-core.sh" || fail "cannot read ak3-core.sh from template"
+unzip -Z1 "$TEMPLATE" | grep -Fxq "tools/magiskboot" || fail "Magisk-compatible magiskboot binary missing from template"
+contains "AnyKernel targets YSL boot partition" "$TMP/anykernel.sh" "block=/dev/block/bootdevice/by-name/boot"
+contains "AnyKernel matches non-slot YSL layout" "$TMP/anykernel.sh" "is_slot_device=0"
+contains "AnyKernel dumps and rewrites existing boot image" "$TMP/anykernel.sh" "dump_boot"
+contains "AnyKernel repacks existing ramdisk" "$TMP/anykernel.sh" "write_boot"
+contains "AnyKernel preserves Magisk backup metadata" "$TMP/ak3-core.sh" 'extract .backup/.magisk'
+
+echo "YSL audio and Recovery/Magisk ramdisk preflight passed. No duplicate voice mixer controls detected."
