@@ -1,0 +1,44 @@
+--- a/drivers/bluetooth/btfm_slim.c
++++ b/drivers/bluetooth/btfm_slim.c
+@@ -146,7 +146,12 @@
+ 			SLIM_PUSH : SLIM_AUTO_ISO;
+ 	prop.baser = ((rates == 44100) || (rates == 88200)) ?
+ 			SLIM_RATE_11025HZ : SLIM_RATE_4000HZ;
+-	prop.dataf = SLIM_CH_DATAF_NOT_DEFINED;
++	/* Match the working YSL/Kaite format: SCO 8/16 kHz uses LPCM.
++	 * 44.1/48/88.2/96 kHz A2DP uses an undefined data format.
++	 */
++	prop.dataf = ((rates == 48000) || (rates == 44100) ||
++		(rates == 88200) || (rates == 96000)) ?
++			SLIM_CH_DATAF_NOT_DEFINED : SLIM_CH_DATAF_LPCM_AUDIO;
+ 
+ 	chipset_ver = get_chipset_version();
+ 	BTFMSLIM_INFO("chipset soc version:%x", chipset_ver);
+--- a/techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
++++ b/techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
+@@ -3394,7 +3394,7 @@
+ 		msm_anlg_cdc_dig_notifier_call(component,
+ 				       DIG_CDC_EVENT_RX3_MUTE_OFF);
+ 		break;
+-	case SND_SOC_DAPM_POST_PMD:
++	case SND_SOC_DAPM_PRE_PMD:
+ #if IS_ENABLED(CONFIG_MACH_XIAOMI_YSL)
+ 		if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL) {
+ 			cancel_delayed_work_sync(&pdata->pa_gpio_work);
+@@ -3533,13 +3533,13 @@
+ 		msm_anlg_cdc_hph_pa_event, SND_SOC_DAPM_PRE_PMU |
+ 		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD |
+ 		SND_SOC_DAPM_POST_PMD),
+-	SND_SOC_DAPM_PGA_E("SPK PA", SND_SOC_NOPM,
+-			0, 0, NULL, 0, msm_anlg_cdc_codec_enable_spk_pa,
++	SND_SOC_DAPM_PGA_E("SPK PA", MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL,
++			7, 0, NULL, 0, msm_anlg_cdc_codec_enable_spk_pa,
+ 			SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+ 			SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+ 	SND_SOC_DAPM_PGA_E("LINEOUT PA", MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL,
+ 			5, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
+-			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
++			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
+ 
+ 	SND_SOC_DAPM_MUX("EAR_S", SND_SOC_NOPM, 0, 0, ear_pa_mux),
+ 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, spkr_mux),

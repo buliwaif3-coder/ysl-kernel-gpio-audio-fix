@@ -1,0 +1,76 @@
+name: Build Redmi S2 YSL 4.19 patched kernel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout exact kernel source used by the running build
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
+            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
+            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
+            git curl ca-certificates
+
+      - name: Apply YSL Bluetooth SCO and speaker PA fixes
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          # The running kernel was built from this exact commit. Suppress the
+          # automatic git suffix because the build script supplies its exact
+          # known release suffix (-g1d8096f7bdf2).
+          : > .scmversion
+
+      - name: Build kernel and modules
+        working-directory: build-config
+        env:
+          LLVM_VER: "13"
+          JOBS: "4"
+        run: |
+          ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
+          bash ./build_ysl_4.19.sh
+
+      - name: Package recovery-flashable AnyKernel ZIP
+        working-directory: build-config
+        run: |
+          mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          bash ./make_ysl_magisk_flashable_zip.sh ./ysl-4.19.325-build-output.zip
+          unzip -tq YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip
+          sha256sum YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip > SHA256SUMS.txt
+
+      - name: Upload compiled kernel and flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-4.19-Patched-Kernel
+          path: |
+            build-config/YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip
+            build-config/ysl-4.19.325-build-output.zip
+            build-config/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
