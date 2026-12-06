@@ -4,10 +4,18 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 on:
   push:
     branches: [main]
+    paths:
+      - 'patches/**'
+      - 'running-4.19.config'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Never run two full YSL builds for the same ref at the same time.
+concurrency:
+  group: ysl-4.19-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -50,12 +58,18 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
-      # Preserve Kbuild .o/.cmd files so later runs resume incrementally.
+      - name: Verify YSL Bluetooth and GPIO139 audio wiring
+        working-directory: build-config
+        run: |
+          bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
+
+      # Restore Kbuild objects. The config/patch/script paths are relative to
+      # the repository root (the checkout lives under build-config/).
       - name: Restore kernel build cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: build-config/out-ysl-4.19
-          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('running-4.19.config', 'patches/YSL_4.19_Kaite_active_branch_candidate.patch') }}
+          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
           restore-keys: |
             ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-
 
@@ -66,6 +80,15 @@ jobs:
           JOBS: "4"
         run: |
           bash ./build_ysl_4.19.sh kernel-only
+
+      # Save as soon as the kernel image is complete, before modules/ZIP steps.
+      # This makes the expensive Kbuild objects reusable even if packaging fails.
+      - name: Save kernel build cache
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build-config/out-ysl-4.19
+          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
 
       - name: Upload Image.gz-dtb immediately
         uses: actions/upload-artifact@v4
@@ -88,16 +111,16 @@ jobs:
         run: |
           mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
           unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
-          bash ./make_ysl_magisk_flashable_zip.sh ./ysl-4.19.325-build-output.zip
-          unzip -tq YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip
-          sha256sum YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip > SHA256SUMS.txt
+          bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output.zip
+          unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
+          sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip > SHA256SUMS.txt
 
       - name: Upload compiled kernel and flashable ZIP
         uses: actions/upload-artifact@v4
         with:
           name: YSL-4.19-Patched-Kernel
           path: |
-            build-config/YSL_Kaite_4.19.325_Magisk_Recovery_Flashable.zip
+            build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/ysl-4.19.325-build-output.zip
             build-config/SHA256SUMS.txt
           if-no-files-found: error

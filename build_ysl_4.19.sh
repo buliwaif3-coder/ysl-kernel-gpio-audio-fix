@@ -52,7 +52,30 @@ MAKE_VARS=(ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu-
 prepare_config() {
   mkdir -p "$OUT"
   [[ -s "$BASE_DIR/running-4.19.config" ]] || { echo "ERROR: running-4.19.config is missing." >&2; exit 1; }
-  cp "$BASE_DIR/running-4.19.config" "$OUT/.config"
+  [[ -s "$BASE_DIR/patches/YSL_4.19_Kaite_active_branch_candidate.patch" ]] || { echo "ERROR: YSL kernel patch is missing." >&2; exit 1; }
+
+  # Keep the restored Kbuild tree intact when the inputs have not changed.
+  # Reset .config only when the source config, patch, or build script changes.
+  local input_hash saved_hash
+  input_hash="$(
+    {
+      sha256sum "$BASE_DIR/running-4.19.config" | awk '{print $1}'
+      sha256sum "$BASE_DIR/patches/YSL_4.19_Kaite_active_branch_candidate.patch" | awk '{print $1}'
+      sha256sum "$BASE_DIR/build_ysl_4.19.sh" | awk '{print $1}'
+      printf 'LLVM_VER=%s\nLOCALVERSION=%s\nEXPECTED=%s\n' \
+        "$LLVM_VER" "$LOCALVERSION" "$EXPECTED"
+    } | sha256sum | awk '{print $1}'
+  )"
+  saved_hash=""
+  [[ -s "$OUT/.ysl-build-input.sha256" ]] && saved_hash="$(cat "$OUT/.ysl-build-input.sha256")"
+  if [[ ! -s "$OUT/.config" || "$saved_hash" != "$input_hash" ]]; then
+    echo "Build inputs changed or no cached config marker; refreshing .config."
+    cp "$BASE_DIR/running-4.19.config" "$OUT/.config"
+    printf '%s\n' "$input_hash" > "$OUT/.ysl-build-input.sha256"
+  else
+    echo "Build inputs unchanged; preserving cached .config and Kbuild objects."
+  fi
+
   make -C "$SRC" O="$OUT" "${MAKE_VARS[@]}" olddefconfig
 
   local required_symbols=(CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL CONFIG_BTFM_SLIM CONFIG_BTFM_SLIM_WCN3990)

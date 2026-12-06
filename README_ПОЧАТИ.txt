@@ -1,34 +1,65 @@
-YSL 4.19 — GitHub Actions збірка
+YSL 4.19 — збірка ядра Redmi S2 (ysl)
 
-ЦЕ НЕ ПРОШИВНИЙ ZIP. Це набір налаштувань, щоб GitHub сам зібрав ядро та
-створив Recovery-flashable ZIP.
+Репозиторій уже налаштований. НЕ потрібно повторно завантажувати архів,
+перезаливати файли або створювати новий репозиторій.
 
-Що зробити (без команд і без Ubuntu):
-1. Відкрий https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix
-2. Переконайся, що ти увійшов у свій GitHub-акаунт.
-3. Розпакуй цей архів у Windows. Має бути видно README_ПОЧАТИ.txt,
-   running-4.19.config, build_ysl_4.19.sh, make_ysl_magisk_flashable_zip.sh,
-   папки .github та patches, і ZIP-шаблон AnyKernel.
-4. На сторінці репозиторію натисни Add file -> Upload files.
-5. Перетягни ВСІ файли й папки з розпакованої папки (не сам зовнішній ZIP)
-   у вікно браузера. Важливо зберегти шлях .github/workflows/build-ysl-4.19.yml.
-6. Унизу натисни Commit changes (залиш main).
-7. Відкрий вкладку Actions. Workflow має стартувати після завантаження.
-   Якщо GitHub покаже Enable Actions — натисни Enable.
+База:
+- Kernel source: Mika-Room/mi8953-kernel
+- Exact commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+- Kernel release: 4.19.325-cip136-st20-perf-g1d8096f7bdf2
+- Reference: робоче Kaite 4.9.337 (архів зібраний із трьох частин і перевірений)
 
-Далі нічого не компілюй вручну. Після завершення збірки відкрий успішний запуск
-у вкладці Actions, унизу знайди Artifacts і завантаж YSL-4.19-Patched-Kernel.
-Усередині буде готовий Recovery ZIP та контрольна сума.
+Що підтверджено порівнянням Kaite 4.9 з цільовим 4.19:
+1. Bluetooth SCO / SLIMbus
+   - У Kaite для SCO 8/16 kHz використовується SLIM_CH_DATAF_LPCM_AUDIO.
+   - У базовому 4.19 data format був SLIM_CH_DATAF_NOT_DEFINED для всіх частот.
+   - Активний патч переносить точну rate-based умову Kaite, зберігаючи
+     4.19 chipset-specific SLIM reset logic і feedback-channel override.
+2. Voice routing
+   - Цільовий 4.19 уже має Kaite-сумісні CSVoice RX і
+     INTERNAL_BT_SCO_TX_Voice у Voice_Tx Mixer.
+   - Маршрути RX CSVoice -> CS-VOICE_DL1 та TX Voice_Tx Mixer ->
+     INT_BT_SCO_TX уже присутні.
+   - Тому додаткові Voice_Tx Mixer / CSVoice alias-и НЕ додаються:
+     це створило б дублікати або неправильне з'єднання з VOICEMMODE1_UL.
+3. Зовнішній динамік YSL
+   - GPIO139, qcom,spk_ext_pa, active/suspend pinctrl, helper,
+     Kbuild link та delayed-work initialization уже є в цільовому дереві.
+   - Активний патч повертає Kaite DAPM-поведінку: SPK PA використовує
+     MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL bit 7, а PA shutdown відбувається
+     на PRE_PMD, а не після вимкнення шляху.
 
-Точна базова версія ядра:
-Mika-Room/mi8953-kernel @ 1d8096f7bdf225da6bce5bece7020f1ee350060e
-Це commit g1d8096f7bdf2, який відповідає суфіксу версії запущеного ядра.
+Перед компіляцією workflow запускає scripts/verify_ysl_audio_wiring.sh.
+Перевірка підтверджує SCO format, наявність Kaite voice routes без дублікатів,
+GPIO139/DAPM інтеграцію та правильність AnyKernel3 template.
 
-Виправлення:
-- Bluetooth SLIMbus: LPCM для SCO 8/16 kHz.
-- YSL speaker PA: DAPM SPK PA register bit і PRE_PMD порядок вимкнення.
+Кеш компіляції:
+- Kbuild output зберігається в build-config/out-ysl-4.19.
+- Ключ кешу враховує правильні шляхи config, patch і build script.
+- .config не перезаписується при незмінених build inputs — це зберігає
+  інкрементальний стан Kbuild.
+- Після успішного створення Image.gz-dtb кеш зберігається ДО збірки модулів
+  і пакування ZIP. Якщо пізніші кроки впадуть, об'єкти ядра вже будуть у кеші.
+- Push у main запускає збірку лише при зміні patches/** або running-4.19.config.
+  Зміни workflow/скриптів не запускають зайву компіляцію; для них лишається
+  ручний запуск workflow_dispatch.
+- Перша успішна компіляція все одно потребує повного проходу. Якщо скасувати її
+  до створення Image.gz-dtb і збереження кешу, кеш не з'явиться.
 
-Не прошивай нічого, доки збірка не завершиться успішно й артефакт не буде
-перевірено. Назва ZIP містить Magisk для історичної сумісності назви, але це
-AnyKernel3 Recovery ZIP — прошивається через recovery, не встановлюється
-як звичайний Magisk Manager module.
+Magisk і прошивний ZIP:
+- YSL_Kaite_4.19.325_Recovery_Flashable.zip — AnyKernel3 ZIP для Recovery,
+  НЕ Magisk Manager module.
+- Шаблон використовує tools/magiskboot, dump_boot і write_boot: він читає
+  наявний boot.img, залишає його ramdisk на місці, перепаковує його з новим
+  Image.gz-dtb і записує boot partition. У ramdisk є підтримка Magisk
+  .backup/.magisk metadata. Це правильний шлях для збереження Magisk-патченого
+  ramdisk; фактичне збереження root ще треба підтвердити тестовим прошиванням
+  на YSL.
+- Цільовий boot path: /dev/block/bootdevice/by-name/boot; is_slot_device=0.
+
+Артефакти успішної збірки:
+- YSL-Image-gz-dtb — ранній Image.gz-dtb.
+- YSL-4.19-Patched-Kernel — build output, Recovery ZIP і SHA256SUMS.
+
+Не прошивати нічого, доки збірка не завершиться успішно, архів не пройде
+unzip -t, а контрольна сума не буде перевірена.
