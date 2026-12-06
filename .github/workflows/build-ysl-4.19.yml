@@ -50,6 +50,15 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
+      # Preserve Kbuild .o/.cmd files so later runs resume incrementally.
+      - name: Restore kernel build cache
+        uses: actions/cache@v4
+        with:
+          path: build-config/out-ysl-4.19
+          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('running-4.19.config', 'patches/YSL_4.19_Kaite_active_branch_candidate.patch') }}
+          restore-keys: |
+            ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-
+
       - name: Build kernel Image.gz-dtb
         working-directory: build-config
         env:
