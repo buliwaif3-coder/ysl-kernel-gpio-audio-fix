@@ -1,0 +1,81 @@
+name: Package existing YSL 4.19 kernel image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/package-ysl-existing-image.yml'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: ysl-4.19-package-existing-image
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout exact kernel source used by build #8
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Reapply exact audited YSL patch
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          : > .scmversion
+
+      - name: Verify source, SCO routing, GPIO139, DAPM and Magisk-capable template
+        run: |
+          bash build-config/scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
+
+      - name: Download already compiled Image.gz-dtb from successful kernel stage of run #8
+        uses: actions/download-artifact@v4
+        with:
+          name: YSL-Image-gz-dtb
+          path: build-config/early-artifact
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 47694486846
+
+      - name: Verify recovered kernel image
+        run: |
+          test -s build-config/early-artifact/Image.gz-dtb
+          test "$(stat -c %s build-config/early-artifact/Image.gz-dtb)" -gt 10000000
+          file build-config/early-artifact/Image.gz-dtb
+          sha256sum build-config/early-artifact/Image.gz-dtb
+
+      - name: Prepare and package YSL Recovery ZIP
+        working-directory: build-config
+        run: |
+          mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          bash ./make_ysl_recovery_flashable_zip.sh ./early-artifact/Image.gz-dtb
+          unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
+          test -s SHA256SUMS.txt
+
+      - name: Upload verified Recovery-flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-4.19.325-RECOVERY-ZIP
+          path: |
+            build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
+            build-config/SHA256SUMS.txt
+            build-config/early-artifact/Image.gz-dtb
+          if-no-files-found: error
+          retention-days: 30
