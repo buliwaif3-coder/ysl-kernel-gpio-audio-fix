@@ -64,7 +64,7 @@ CONFIG="$BASE_DIR/running-4.19.config"
 
 # Confirm that the code being checked is the audio-legacy tree actually selected
 # for MSM8953/SDM450, not the inactive newer techpack/audio tree.
-contains "MSM8953 selects SDM450 audio config" "$AUDIO_MAKE" "include $(srctree)/techpack/audio-legacy/config/sdm450auto.conf"
+contains "MSM8953 selects SDM450 audio config" "$AUDIO_MAKE" 'include $(srctree)/techpack/audio-legacy/config/sdm450auto.conf'
 contains "MSM8953 audio Makefile builds the legacy ASoC tree" "$AUDIO_MAKE" "obj-y += asoc/"
 contains "legacy routing file is linked into the platform object" "$KBUILD" "PLATFORM_OBJS += msm-pcm-routing-v2.o"
 contains "legacy machine driver is built in" "$KBUILD" 'obj-$(CONFIG_SND_SOC_SDM450) += machine_dlkm.o'
