@@ -86,32 +86,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-
 
-      - name: Build kernel Image.gz-dtb
-        working-directory: build-config
-        env:
-          LLVM_VER: "13"
-          JOBS: "4"
-        run: |
-          bash ./build_ysl_4.19.sh kernel-only
-
-      # Save as soon as the kernel image is complete, before modules/ZIP steps.
-      # This makes the expensive Kbuild objects reusable even if packaging fails.
-      - name: Save kernel build cache
-        if: always() && hashFiles('build-config/out-ysl-4.19/.config') != ''
-        uses: actions/cache/save@v4
-        continue-on-error: true
-        with:
-          path: build-config/out-ysl-4.19
-          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
-
-      - name: Upload Image.gz-dtb immediately
-        uses: actions/upload-artifact@v4
-        with:
-          name: YSL-Image-gz-dtb-INTERMEDIATE-NOT-FLASHABLE
-          path: build-config/early-artifact/Image.gz-dtb
-          if-no-files-found: error
-          retention-days: 14
-
+      # Continue from the cached Image.gz-dtb and Kbuild objects.
+      # Do not rerun kernel-only: that would waste the already completed build.
       - name: Build kernel modules
         working-directory: build-config
         env:
@@ -120,12 +96,20 @@ jobs:
         run: |
           bash ./build_ysl_4.19.sh modules-only
 
+      - name: Save kernel build cache
+        if: always() && hashFiles('build-config/out-ysl-4.19/.config') != ''
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build-config/out-ysl-4.19
+          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
+
       - name: Package recovery-flashable AnyKernel ZIP
         working-directory: build-config
         run: |
           mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
           unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
-          bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output.zip
+          bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output
           unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
           sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip > SHA256SUMS.txt
 
@@ -135,7 +119,6 @@ jobs:
           name: YSL-4.19-Patched-Kernel
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
-            build-config/ysl-4.19.325-build-output.zip
             build-config/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
