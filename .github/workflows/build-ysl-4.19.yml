@@ -76,33 +76,23 @@ jobs:
         run: |
           bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
 
-      # Restore Kbuild objects. The config/patch/script paths are relative to
-      # the repository root (the checkout lives under build-config/).
-      - name: Restore kernel build cache
-        uses: actions/cache/restore@v4
-        with:
-          path: build-config/out-ysl-4.19
-          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
-          restore-keys: |
-            ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-
+      # The previous workflow reused a cached Image.gz-dtb and rebuilt only
+      # modules. These fixes are built into the kernel, so force a clean image build.
+      - name: Remove all cached kernel build outputs
+        working-directory: build-config
+        run: |
+          rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output
 
-      # Continue from the cached Image.gz-dtb and Kbuild objects.
-      # Do not rerun kernel-only: that would waste the already completed build.
-      - name: Build kernel modules
+      - name: Clean build kernel image and modules
         working-directory: build-config
         env:
           LLVM_VER: "13"
           JOBS: "4"
         run: |
-          bash ./build_ysl_4.19.sh modules-only
-
-      - name: Save kernel build cache
-        if: always() && hashFiles('build-config/out-ysl-4.19/.config') != ''
-        uses: actions/cache/save@v4
-        continue-on-error: true
-        with:
-          path: build-config/out-ysl-4.19
-          key: ${{ runner.os }}-ysl-4.19-1d8096f7bdf225da6bce5bece7020f1ee350060e-${{ hashFiles('build-config/running-4.19.config', 'build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch', 'build-config/build_ysl_4.19.sh') }}
+          bash ./build_ysl_4.19.sh all
+          test -s early-artifact/Image.gz-dtb
+          test -s ysl-4.19.325-build-output/Image.gz-dtb
+          sha256sum early-artifact/Image.gz-dtb ysl-4.19.325-build-output/Image.gz-dtb
 
       - name: Package recovery-flashable AnyKernel ZIP
         working-directory: build-config
