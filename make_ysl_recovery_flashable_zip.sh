@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
-  echo "Usage: make_ysl_recovery_flashable_zip.sh /path/to/ysl-4.19.325-build-output.zip" >&2
+  echo "Usage: make_ysl_recovery_flashable_zip.sh /path/to/ysl-4.19.325-build-output" >&2
   exit 64
 fi
 
@@ -19,17 +19,14 @@ fail() {
 
 # A flashable ZIP may only be produced from the complete build output created
 # after Image.gz-dtb, modules, modules_install, and BUILD_INFO all succeeded.
-[[ -s "$BUILD_INPUT" ]] || fail "complete kernel build-output ZIP not found: $BUILD_INPUT"
-[[ "$BUILD_INPUT" == *.zip ]] || fail "refusing raw Image.gz-dtb input; only the complete build-output ZIP is accepted"
+[[ -d "$BUILD_INPUT" ]] || fail "complete kernel build-output directory not found: $BUILD_INPUT"
 [[ -d "$TEMPLATE_SRC" ]] || fail "extracted AnyKernel3 template missing: $TEMPLATE_SRC"
-unzip -tq "$BUILD_INPUT" || fail "kernel build-output ZIP is corrupt"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-BUILD="$TMP/build"
+BUILD="$BUILD_INPUT"
 WORK="$TMP/AnyKernel3"
-mkdir -p "$BUILD" "$WORK"
-unzip -q "$BUILD_INPUT" -d "$BUILD"
+mkdir -p "$WORK"
 
 IMAGE="$BUILD/Image.gz-dtb"
 [[ -s "$IMAGE" ]] || fail "Image.gz-dtb missing from complete build output"
@@ -84,7 +81,7 @@ Modules: left untouched; Bluetooth SLIM and SDM450 audio paths are built in.
 INFO
 
 rm -f "$OUT"
-(cd "$WORK" && zip -qr "$OUT" . -x 'BUILD_REQUIRED.txt')
+(cd "$WORK" && zip -0 -qr "$OUT" . -x 'BUILD_REQUIRED.txt')
 unzip -tq "$OUT" || fail "final Recovery ZIP failed archive integrity check"
 
 unzip -p "$OUT" Image.gz-dtb > "$TMP/zip-Image.gz-dtb"
@@ -101,6 +98,6 @@ grep -Fq 'extract .backup/.magisk' "$TMP/final-ak3-core.sh" || fail "final ZIP l
 
 sha256sum "$OUT" > "$BASE_DIR/SHA256SUMS.txt"
 echo "Created and verified: $OUT"
-echo "Input: complete build-output ZIP (Image.gz-dtb + config + System.map + modules_install)"
+echo "Input: verified build-output directory (Image.gz-dtb + config + System.map + modules_install)"
 echo "Output: YSL Recovery-flashable AnyKernel3 ZIP"
 echo "Magisk ramdisk handling: included; physical-device root preservation still requires on-device verification."
