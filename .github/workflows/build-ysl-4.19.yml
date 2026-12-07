@@ -20,7 +20,7 @@ permissions:
 # Never run two full YSL builds for the same ref at the same time.
 concurrency:
   group: ysl-4.19-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
