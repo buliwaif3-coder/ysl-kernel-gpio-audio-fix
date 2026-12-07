@@ -137,17 +137,15 @@ Jobs: $JOBS
 Contents: Image.gz-dtb, System.map, kernel.config, installed kernel modules.
 INFO
 
-  local outzip="$BASE_DIR/ysl-4.19.325-build-output.zip"
-  rm -f "$outzip"
-  echo "Package size before ZIP:"
+  echo "Build output directory prepared:"
   du -sh "$PKG"
-  echo "Largest package files:"
+  echo "Largest build output files:"
   find "$PKG" -type f -printf "%s %p\\n" | sort -nr | head -20
-  # Store files without DEFLATE compression: the archive is an intermediate
-  # build bundle, and avoiding compression reduces runner CPU/RAM pressure.
-  (cd "$PKG" && zip -0 -qr "$outzip" .)
-  unzip -tq "$outzip"
-  echo "MODULES AND PACKAGE BUILD SUCCESS: $outzip"
+  [[ -s "$PKG/Image.gz-dtb" && -s "$PKG/System.map" && -s "$PKG/kernel.config" && -s "$PKG/BUILD_INFO.txt" ]] || {
+    echo "ERROR: build output is incomplete." >&2
+    exit 8
+  }
+  echo "MODULES BUILD SUCCESS: $PKG"
 }
 
 case "$STAGE" in
