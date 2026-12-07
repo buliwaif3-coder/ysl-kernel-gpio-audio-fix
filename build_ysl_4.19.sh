@@ -139,7 +139,13 @@ INFO
 
   local outzip="$BASE_DIR/ysl-4.19.325-build-output.zip"
   rm -f "$outzip"
-  (cd "$PKG" && zip -qr "$outzip" .)
+  echo "Package size before ZIP:"
+  du -sh "$PKG"
+  echo "Largest package files:"
+  find "$PKG" -type f -printf "%s %p\\n" | sort -nr | head -20
+  # Store files without DEFLATE compression: the archive is an intermediate
+  # build bundle, and avoiding compression reduces runner CPU/RAM pressure.
+  (cd "$PKG" && zip -0 -qr "$outzip" .)
   unzip -tq "$outzip"
   echo "MODULES AND PACKAGE BUILD SUCCESS: $outzip"
 }
