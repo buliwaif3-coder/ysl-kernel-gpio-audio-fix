@@ -87,7 +87,7 @@ jobs:
         working-directory: build-config
         env:
           LLVM_VER: "13"
-          JOBS: "4"
+          JOBS: "2"
         run: |
           bash ./build_ysl_4.19.sh all
           test -s early-artifact/Image.gz-dtb
