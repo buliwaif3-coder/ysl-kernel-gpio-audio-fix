@@ -43,3 +43,30 @@
  
  	SND_SOC_DAPM_MUX("EAR_S", SND_SOC_NOPM, 0, 0, ear_pa_mux),
  	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, spkr_mux),
+
+--- a/techpack/audio-legacy/asoc/msm8952.c
++++ b/techpack/audio-legacy/asoc/msm8952.c
+@@ -1762,8 +1762,11 @@
+
+ 	snd_soc_dapm_ignore_suspend(dapm, "EAR");
+ 	snd_soc_dapm_ignore_suspend(dapm, "HEADPHONE");
+ 	snd_soc_dapm_ignore_suspend(dapm, "SPK_OUT");
++	/* These DAPM widgets belong to the analog codec, not dig_cdc. */
++	snd_soc_dapm_ignore_suspend(dapm, "LINEOUT");
++	snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC1");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC2");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC3");
+ 	snd_soc_dapm_sync(dapm);
+@@ -1771,10 +1774,8 @@
+
+ 	dapm = snd_soc_component_get_dapm(dig_cdc);
+ 	snd_soc_dapm_ignore_suspend(dapm, "DMIC1");
+ 	snd_soc_dapm_ignore_suspend(dapm, "DMIC2");
+ 	snd_soc_dapm_ignore_suspend(dapm, "WSA_SPK OUT");
+-	snd_soc_dapm_ignore_suspend(dapm, "LINEOUT");
+-	snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");
+ 
+ 	snd_soc_dapm_sync(dapm);
+ 
+ 	msm_anlg_cdc_spk_ext_pa_cb(enable_spk_ext_pa, ana_cdc);

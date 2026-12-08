@@ -38,6 +38,20 @@ function_contains() {
   echo "OK: $label"
 }
 
+
+dapm_speaker_ignore_suspend_context() {
+  local label="$1" file="$2"
+  awk '
+    /dapm = snd_soc_component_get_dapm\(ana_cdc\)/ { context = "analog" }
+    /dapm = snd_soc_component_get_dapm\(dig_cdc\)/ { context = "digital" }
+    context == "analog" && index($0, "snd_soc_dapm_ignore_suspend(dapm, \"LINEOUT\")") { analog_lineout = 1 }
+    context == "analog" && index($0, "snd_soc_dapm_ignore_suspend(dapm, \"Ext Spk\")") { analog_extspk = 1 }
+    context == "digital" && (index($0, "snd_soc_dapm_ignore_suspend(dapm, \"LINEOUT\")") || index($0, "snd_soc_dapm_ignore_suspend(dapm, \"Ext Spk\")")) { misplaced = 1 }
+    END { exit !(analog_lineout && analog_extspk && !misplaced) }
+  ' "$file" || fail "$label: LINEOUT and Ext Spk must be ignore_suspend in ana_cdc, not dig_cdc"
+  echo "OK: $label"
+}
+
 [[ -d "$ROOT" ]] || fail "kernel source directory missing: $ROOT"
 
 # When running in GitHub Actions, pin the source to the exact audited commit.
@@ -124,6 +138,8 @@ function_contains "SPK PA cancels delayed work before powerdown" "$ANALOG" "stat
 function_contains "LINEOUT PA uses PRE_PMD shutdown" "$ANALOG" "static int msm_anlg_cdc_codec_enable_lo_pa(" "case SND_SOC_DAPM_PRE_PMD:"
 function_contains "LINEOUT PA cancels delayed GPIO work" "$ANALOG" "static int msm_anlg_cdc_codec_enable_lo_pa(" "cancel_delayed_work_sync(&pdata->pa_gpio_work);"
 
+dapm_speaker_ignore_suspend_context "LINEOUT/Ext Spk ignore_suspend uses analog DAPM context" "$MACH"
+
 # Verify the actual AnyKernel3 template, including device guard and Magisk path.
 TEMPLATE="$BASE_DIR/YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip"
 [[ -s "$TEMPLATE" ]] || fail "AnyKernel3 template ZIP is missing"
@@ -142,4 +158,4 @@ contains "AnyKernel repacks/writes existing boot image" "$TMP/anykernel.sh" "wri
 contains "AnyKernel leaves modules untouched" "$TMP/anykernel.sh" "do.modules=0"
 contains "AnyKernel preserves Magisk backup metadata" "$TMP/ak3-core.sh" 'extract .backup/.magisk'
 
-echo "YSL source preflight passed: Kaite SCO format, existing voice routes, GPIO139/DAPM parity, built-in driver config, and YSL/Magisk Recovery template."
+echo "YSL source preflight passed: Kaite SCO format, existing voice routes, GPIO139/DAPM parity, analog suspend context, built-in driver config, and YSL/Magisk Recovery template."
