@@ -31,7 +31,7 @@
 
 --- a/techpack/audio-legacy/asoc/msm8952.c
 +++ b/techpack/audio-legacy/asoc/msm8952.c
-@@ -1762,8 +1762,11 @@
+@@ -1762,7 +1762,10 @@
 
  	snd_soc_dapm_ignore_suspend(dapm, "EAR");
  	snd_soc_dapm_ignore_suspend(dapm, "HEADPHONE");
@@ -57,7 +57,7 @@
  	msm_anlg_cdc_spk_ext_pa_cb(enable_spk_ext_pa, ana_cdc);
 --- a/arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi
 +++ b/arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi
-@@ -112,8 +112,12 @@
+@@ -112,7 +112,11 @@
  		asoc-cpu-names = "msm-dai-q6-auxpcm.1",
  				"msm-dai-q6-mi2s.0", "msm-dai-q6-mi2s.1",
  				"msm-dai-q6-mi2s.2", "msm-dai-q6-mi2s.3",
