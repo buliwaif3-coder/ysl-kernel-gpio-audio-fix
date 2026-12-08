@@ -39,6 +39,57 @@ function_contains() {
 }
 
 
+verify_sco_cpu_dai_map() {
+  local label="$1" file="$2"
+  python3 - "$file" <<'PY' || fail "$label: asoc-cpu phandle/name mapping is invalid"
+import re
+import sys
+
+source = open(sys.argv[1], encoding="utf-8").read()
+blocks = re.findall(r"asoc-cpu\\s*=\\s*(.*?);\\s*asoc-cpu-names\\s*=\\s*(.*?);", source, re.S)
+if not blocks:
+    raise SystemExit("no asoc-cpu/asoc-cpu-names pair found")
+cpu = re.findall(r"<&([A-Za-z0-9_]+)(?:\\s+[^>]*)?>", blocks[0][0])
+names = re.findall(r'"([^"]+)"', blocks[0][1])
+if len(cpu) != len(names):
+    raise SystemExit(f"first sound card has {len(cpu)} CPU phandles but {len(names)} names")
+expected = {
+    "sb_0_rx": "msm-dai-q6-dev.16384",
+    "sb_0_tx": "msm-dai-q6-dev.16385",
+    "sb_1_rx": "msm-dai-q6-dev.16386",
+    "sb_1_tx": "msm-dai-q6-dev.16387",
+    "sb_3_rx": "msm-dai-q6-dev.16390",
+    "sb_3_tx": "msm-dai-q6-dev.16391",
+    "sb_4_rx": "msm-dai-q6-dev.16392",
+    "sb_4_tx": "msm-dai-q6-dev.16393",
+    "bt_sco_rx": "msm-dai-q6-dev.12288",
+    "bt_sco_tx": "msm-dai-q6-dev.12289",
+    "int_fm_rx": "msm-dai-q6-dev.12292",
+    "int_fm_tx": "msm-dai-q6-dev.12293",
+    "afe_pcm_rx": "msm-dai-q6-dev.224",
+    "afe_pcm_tx": "msm-dai-q6-dev.225",
+    "afe_proxy_rx": "msm-dai-q6-dev.241",
+    "afe_proxy_tx": "msm-dai-q6-dev.240",
+    "incall_record_rx": "msm-dai-q6-dev.32771",
+    "incall_record_tx": "msm-dai-q6-dev.32772",
+    "incall_music_rx": "msm-dai-q6-dev.32773",
+    "incall_music_2_rx": "msm-dai-q6-dev.32770",
+    "afe_loopback_tx": "msm-dai-q6-dev.24577",
+    "proxy_rx": "msm-dai-q6-dev.8194",
+    "proxy_tx": "msm-dai-q6-dev.8195",
+}
+for label, expected_name in expected.items():
+    if label not in cpu:
+        raise SystemExit(f"missing CPU phandle {label}")
+    index = cpu.index(label)
+    actual = names[index]
+    if actual != expected_name:
+        raise SystemExit(f"{label} at index {index}: expected {expected_name}, found {actual}")
+print(f"aligned {len(cpu)} CPU phandles and names; BT SCO RX/TX map to 12288/12289")
+PY
+  echo "OK: $label"
+}
+
 dapm_speaker_ignore_suspend_context() {
   local label="$1" file="$2"
   awk '
@@ -68,9 +119,7 @@ MACH="$ROOT/techpack/audio-legacy/asoc/msm8952.c"
 HELPER="$ROOT/techpack/audio-legacy/asoc/spk_ext_pa_mtp.c"
 KBUILD="$ROOT/techpack/audio-legacy/asoc/Kbuild"
 AUDIO_MAKE="$ROOT/techpack/audio-legacy/Makefile"
-BT="$ROOT/drivers/bluetooth/btfm_slim.c"
-BT_MAKE="$ROOT/drivers/bluetooth/Makefile"
-SLIM_HEADER="$ROOT/include/linux/slimbus/slimbus.h"
+AUDIO_DTS="$ROOT/arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi"
 AUDIO_AUTO="$ROOT/techpack/audio-legacy/config/sdm450auto.conf"
 YSL_AUDIO="$ROOT/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/audio.dtsi"
 YSL_PINCTRL="$ROOT/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/pinctrl.dtsi"
@@ -88,22 +137,10 @@ contains "legacy platform driver is built in" "$KBUILD" 'obj-$(CONFIG_SND_SOC_QD
 contains "MSM8953 architecture enabled" "$CONFIG" "CONFIG_ARCH_MSM8953=y"
 contains "SDM450 architecture enabled" "$CONFIG" "CONFIG_ARCH_SDM450=y"
 contains "YSL machine enabled" "$CONFIG" "CONFIG_MACH_XIAOMI_YSL=y"
-contains "BTFM SLIM driver built in" "$CONFIG" "CONFIG_BTFM_SLIM=y"
-contains "WCN3990 SLIM support built in" "$CONFIG" "CONFIG_BTFM_SLIM_WCN3990=y"
-contains "Bluetooth SLIM driver is wired into Kbuild" "$BT_MAKE" 'obj-$(CONFIG_BTFM_SLIM)'
+verify_sco_cpu_dai_map "YSL SCO CPU DAI phandles match asoc-cpu-names" "$AUDIO_DTS"
 contains "SDM450 machine audio built in" "$AUDIO_AUTO" "CONFIG_SND_SOC_SDM450=y"
 contains "QDSP6 audio platform built in" "$AUDIO_AUTO" "CONFIG_SND_SOC_QDSP6V2=y"
 contains "YSL speaker helper linked into machine driver" "$KBUILD" "MACHINE_OBJS += spk_ext_pa_mtp.o"
-
-# Bluetooth: exact Kaite rate-based SLIMbus data format. The 4.19 chipset reset
-# and feedback-channel override are intentionally retained.
-contains "SCO data format selects LPCM for non-A2DP rates" "$BT" "SLIM_CH_DATAF_NOT_DEFINED : SLIM_CH_DATAF_LPCM_AUDIO;"
-contains "44.1 kHz A2DP stays undefined" "$BT" "rates == 44100"
-contains "48 kHz A2DP stays undefined" "$BT" "rates == 48000"
-contains "88.2 kHz A2DP stays undefined" "$BT" "rates == 88200"
-contains "96 kHz A2DP stays undefined" "$BT" "rates == 96000"
-contains "feedback channel retains undefined format override" "$BT" "prop.dataf = SLIM_CH_DATAF_NOT_DEFINED;"
-contains "SLIMbus LPCM enum exists" "$SLIM_HEADER" "SLIM_CH_DATAF_LPCM_AUDIO"
 
 # The Kaite voice routing is already present in the active 4.19 tree. Check the
 # real controls/routes and reject duplicate controls instead of adding aliases.
@@ -158,4 +195,4 @@ contains "AnyKernel repacks/writes existing boot image" "$TMP/anykernel.sh" "wri
 contains "AnyKernel leaves modules untouched" "$TMP/anykernel.sh" "do.modules=0"
 contains "AnyKernel preserves Magisk backup metadata" "$TMP/ak3-core.sh" 'extract .backup/.magisk'
 
-echo "YSL source preflight passed: Kaite SCO format, existing voice routes, GPIO139/DAPM parity, analog suspend context, built-in driver config, and YSL/Magisk Recovery template."
+echo "YSL source preflight passed: SCO CPU DAI phandle mapping, existing voice routes, GPIO139/DAPM parity, analog suspend context, built-in QDSP6 audio, and YSL/Magisk Recovery template."

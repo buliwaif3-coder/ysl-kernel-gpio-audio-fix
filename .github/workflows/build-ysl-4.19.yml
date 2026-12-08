@@ -58,7 +58,7 @@ jobs:
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
 
-      - name: Apply YSL Bluetooth SCO and speaker PA fixes
+      - name: Apply YSL SCO DAI mapping and speaker PA fixes
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
@@ -71,7 +71,7 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
-      - name: Verify YSL Bluetooth and GPIO139 audio wiring
+      - name: Verify YSL SCO DAI map and GPIO139 audio wiring
         working-directory: build-config
         run: |
           bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
