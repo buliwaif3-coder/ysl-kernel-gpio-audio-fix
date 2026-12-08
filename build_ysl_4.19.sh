@@ -76,7 +76,15 @@ prepare_config() {
     echo "Build inputs unchanged; preserving cached .config and Kbuild objects."
   fi
 
+  # The source checkout is intentionally modified by the camera patches.
+  # Disable Kbuild's automatic SCM suffix so a patched/dirty tree does not
+  # append a second -g<sha>-dirty to the explicitly pinned LOCALVERSION.
+  "$SRC/scripts/config" --file "$OUT/.config" --disable LOCALVERSION_AUTO
   make -C "$SRC" O="$OUT" "${MAKE_VARS[@]}" olddefconfig
+  grep -qx '# CONFIG_LOCALVERSION_AUTO is not set' "$OUT/.config" || {
+    echo "ERROR: CONFIG_LOCALVERSION_AUTO could not be disabled." >&2
+    exit 3
+  }
 
   local required_symbols=(CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL CONFIG_BTFM_SLIM CONFIG_BTFM_SLIM_WCN3990)
   for sym in "${required_symbols[@]}"; do
