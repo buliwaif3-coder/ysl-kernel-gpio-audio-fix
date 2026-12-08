@@ -81,7 +81,12 @@ jobs:
       - name: Remove all cached kernel build outputs
         working-directory: build-config
         run: |
-          rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output
+          rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output \
+            YSL_Kaite_4.19_AnyKernel3_TEMPLATE \
+            YSL_Kaite_4.19.325_Recovery_Flashable.zip SHA256SUMS.txt
+          test ! -e out-ysl-4.19
+          test ! -e early-artifact
+          test ! -e ysl-4.19.325-build-output
 
       - name: Clean build kernel image and modules
         working-directory: build-config
