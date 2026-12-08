@@ -7,6 +7,10 @@ on:
       - camera-smmu-test
     paths:
       - 'YSL_Kaite_4.19.325_Recovery_Flashable.zip'
+      - 'build_ysl_4.19.sh'
+      - 'running-4.19.config'
+      - 'patches/**'
+      - '.github/workflows/ysl-front-camera-smmu.yml'
 
 permissions:
   contents: read
