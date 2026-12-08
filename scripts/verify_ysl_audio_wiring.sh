@@ -46,10 +46,10 @@ import re
 import sys
 
 source = open(sys.argv[1], encoding="utf-8").read()
-blocks = re.findall(r"asoc-cpu\\s*=\\s*(.*?);\\s*asoc-cpu-names\\s*=\\s*(.*?);", source, re.S)
+blocks = re.findall(r"asoc-cpu\s*=\s*(.*?);\s*asoc-cpu-names\s*=\s*(.*?);", source, re.S)
 if not blocks:
     raise SystemExit("no asoc-cpu/asoc-cpu-names pair found")
-cpu = re.findall(r"<&([A-Za-z0-9_]+)(?:\\s+[^>]*)?>", blocks[0][0])
+cpu = re.findall(r"<&([A-Za-z0-9_]+)(?:\s+[^>]*)?>", blocks[0][0])
 names = re.findall(r'"([^"]+)"', blocks[0][1])
 if len(cpu) != len(names):
     raise SystemExit(f"first sound card has {len(cpu)} CPU phandles but {len(names)} names")
