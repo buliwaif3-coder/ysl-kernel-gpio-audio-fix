@@ -6,10 +6,7 @@ on:
     branches:
       - camera-smmu-test
     paths:
-      - '.github/workflows/ysl-front-camera-smmu.yml'
-      - 'patches/YSL_4.19_front_camera_lazy_smmu.patch'
-      - 'running-4.19.config'
-      - 'build_ysl_4.19.sh'
+      - 'YSL_Kaite_4.19.325_Recovery_Flashable.zip'
 
 permissions:
   contents: read
@@ -21,9 +18,24 @@ jobs:
     env:
       JOBS: 2
       LLVM_VER: 13
+      BASE_ZIP: YSL_Kaite_4.19.325_Recovery_Flashable.zip
     steps:
-      - name: Checkout YSL build configuration
+      - name: Checkout YSL build configuration and original flashable ZIP
         uses: actions/checkout@v4
+        with:
+          ref: camera-smmu-test
+          lfs: true
+
+      - name: Verify original Kaite ZIP
+        run: |
+          test -s "$BASE_ZIP"
+          echo "Base ZIP SHA-256:"
+          sha256sum "$BASE_ZIP"
+          unzip -t "$BASE_ZIP"
+          unzip -Z1 "$BASE_ZIP" | grep -Fx 'Image.gz-dtb'
+          unzip -Z1 "$BASE_ZIP" | grep -Fx 'anykernel.sh'
+          unzip -Z1 "$BASE_ZIP" | grep -Fx 'tools/ak3-core.sh'
+          unzip -Z1 "$BASE_ZIP" | grep -Fx 'tools/magiskboot'
 
       - name: Install kernel build dependencies
         run: |
@@ -36,69 +48,67 @@ jobs:
 
       - name: Fetch exact 4.19 source revision
         run: |
-          git clone https://github.com/Mika-Room/mi8953-kernel.git msm-4.19-mi8953-latest
+          git clone --filter=blob:none --no-checkout https://github.com/Mika-Room/mi8953-kernel.git msm-4.19-mi8953-latest
+          git -C msm-4.19-mi8953-latest fetch --depth=1 origin 1d8096f7bdf225da6bce5bece7020f1ee350060e
           git -C msm-4.19-mi8953-latest checkout --detach 1d8096f7bdf225da6bce5bece7020f1ee350060e
           test "$(git -C msm-4.19-mi8953-latest rev-parse HEAD)" = "1d8096f7bdf225da6bce5bece7020f1ee350060e"
 
-      - name: Apply known YSL audio baseline and camera SMMU test patch
+      - name: Apply Kaite baseline and front camera SMMU test patch
         run: |
           patch --batch --forward -p1 -d msm-4.19-mi8953-latest < patches/YSL_4.19_Kaite_active_branch_candidate.patch
           patch --batch --forward -p1 -d msm-4.19-mi8953-latest < patches/YSL_4.19_front_camera_lazy_smmu.patch
           grep -n 'DMA_ATTR_DELAYED_UNMAP' msm-4.19-mi8953-latest/drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
 
-      - name: Build YSL kernel
+      - name: Build patched YSL kernel
         run: |
           chmod +x build_ysl_4.19.sh
           ./build_ysl_4.19.sh kernel-only
           test -s early-artifact/Image.gz-dtb
+          sha256sum early-artifact/Image.gz-dtb
 
-      - name: Package recovery-flashable AnyKernel ZIP
+      - name: Replace only Image.gz-dtb inside the original Kaite ZIP
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
-          rm -rf anykernel/.git
-          cat > anykernel/anykernel.sh <<'AK3'
-          # AnyKernel3 installer for Xiaomi Redmi S2 / YSL
-          properties() { '
-          do.devicecheck=1
-          do.modules=0
-          do.cleanup=1
-          do.cleanuponabort=0
-          device.name1=ysl
-          supported.versions=
-          supported.patchlevels=
-          '; }
-          block=/dev/block/bootdevice/by-name/boot
-          is_slot_device=0
-          ramdisk_compression=auto
-          . tools/ak3-core.sh
-          if [ ! -s Image.gz-dtb ]; then
-            abort "NO KERNEL IMAGE INCLUDED" "This recovery ZIP is incomplete."
-          fi
-          ui_print "Redmi S2 / YSL - 4.19 front camera SMMU test"
-          ui_print "Target boot partition: $block"
-          dump_boot
-          write_boot
-          AK3
-          cp early-artifact/Image.gz-dtb anykernel/Image.gz-dtb
-          cat > anykernel/YSL_BUILD_INFO.txt <<INFO
-          Device: Xiaomi Redmi S2 / YSL
-          Kernel release: 4.19.325-cip136-st20-perf-g1d8096f7bdf2
-          Source: Mika-Room/mi8953-kernel
-          Source commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
-          Baseline: YSL_4.19_Kaite_active_branch_candidate.patch
-          Camera test: DMA_ATTR_DELAYED_UNMAP in cam_smmu_api.c regular DMA-BUF path
-          Build: GitHub Actions, Ubuntu 22.04, Clang/LLVM 13
-          INFO
-          mkdir -p release
-          (cd anykernel && zip -qr9 ../release/YSL_4.19.325_FrontCamera_SMMU_Test.zip .)
-          cp early-artifact/Image.gz-dtb release/Image.gz-dtb
-          sha256sum release/* > release/SHA256SUMS
-          unzip -t release/YSL_4.19.325_FrontCamera_SMMU_Test.zip
+          mkdir -p repack release
+          unzip -q "$BASE_ZIP" -d repack
+          test -s repack/Image.gz-dtb
+          cp early-artifact/Image.gz-dtb repack/Image.gz-dtb
 
-      - name: Upload flashable ZIP and raw kernel
+          cat >> repack/YSL_BUILD_INFO.txt <<INFO
+
+          ----------------------------------------
+          FRONT CAMERA SMMU TEST BUILD
+          Base installer: $BASE_ZIP
+          Base ZIP SHA-256: f815f3037f9d6f969c8541163f0604033deb4770cd706f1c9e9d014baefb9def
+          Kernel source: Mika-Room/mi8953-kernel
+          Source commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          Camera change: DMA_ATTR_DELAYED_UNMAP in cam_smmu_api.c regular DMA-BUF path
+          Kaite audio baseline patch retained.
+          Installer, ramdisk handling, magiskboot, tools and META-INF retained from base ZIP.
+          Build: GitHub Actions / Ubuntu 22.04 / Clang 13
+          ----------------------------------------
+          INFO
+
+          # Every original archive entry except the kernel payload and build-info
+          # must remain byte-identical in the repacked tree.
+          while IFS= read -r entry; do
+            case "$entry" in
+              */) continue ;;
+              Image.gz-dtb|YSL_BUILD_INFO.txt) continue ;;
+            esac
+            cmp <(unzip -p "$BASE_ZIP" "$entry") "repack/$entry"
+          done < <(unzip -Z1 "$BASE_ZIP")
+
+          (cd repack && zip -qr9 ../release/YSL_Kaite_4.19.325_FrontCamera_SMMU_Fix.zip .)
+          unzip -t release/YSL_Kaite_4.19.325_FrontCamera_SMMU_Fix.zip
+          test "$(unzip -p release/YSL_Kaite_4.19.325_FrontCamera_SMMU_Fix.zip Image.gz-dtb | sha256sum | awk '{print $1}')" = "$(sha256sum early-artifact/Image.gz-dtb | awk '{print $1}')"
+          sha256sum release/YSL_Kaite_4.19.325_FrontCamera_SMMU_Fix.zip > release/SHA256SUMS
+
+      - name: Upload patched recovery ZIP and raw kernel
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-front-camera-SMMU-test
-          path: release/
+          name: YSL-Kaite-4.19-front-camera-SMMU-fix
+          path: |
+            release/
+            early-artifact/Image.gz-dtb
           if-no-files-found: error
           retention-days: 14
