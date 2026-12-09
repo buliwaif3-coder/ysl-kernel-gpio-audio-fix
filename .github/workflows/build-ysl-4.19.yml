@@ -2,7 +2,7 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
   push:
-    branches: [main]
+    branches: [main, camera-vfe40-ub-test-led-base]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
@@ -70,6 +70,15 @@ jobs:
           git apply ../build-config/patches/YSL_AW2013_Charge_LED.patch
           grep -Fqx "CONFIG_LEDS_AW2013_MI8953=y" ../build-config/running-4.19.config
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+          git diff --check
+
+
+      - name: Restore Kaite VFE40 UB allocation for MSM8953
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_VFE40_UB_Kaite_Backport.patch
+          git apply ../build-config/patches/YSL_4.19_VFE40_UB_Kaite_Backport.patch
+          grep -Fq 'vfe_dev->vfe_hw_version == VFE40_8953_VERSION' drivers/media/platform/msm/camera_v2/isp/msm_isp47.c
           git diff --check
 
       - name: Prepare build environment
