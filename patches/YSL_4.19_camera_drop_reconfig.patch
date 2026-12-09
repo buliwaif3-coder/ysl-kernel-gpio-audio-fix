@@ -1,12 +1,7 @@
 diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
-index 0000000..0000000 100644
 --- a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
 +++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
-@@ -1,4 +1,4 @@
- static void msm_isp_update_framedrop_reg(struct msm_vfe_axi_stream *stream_info,
- 		uint32_t drop_reconfig)
- {
-@@ -10,9 +10,12 @@ static void msm_isp_update_framedrop_reg(struct msm_vfe_axi_stream *stream_info,
+@@ -624,9 +624,12 @@ static void msm_isp_update_framedrop_reg(struct msm_vfe_axi_stream *stream_info,
 -	if (stream_info->undelivered_request_cnt > 0)
 +	if (stream_info->undelivered_request_cnt > 0 &&
 +		drop_reconfig != 1)
