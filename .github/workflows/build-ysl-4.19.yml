@@ -1,8 +1,8 @@
-name: Build Redmi S2 YSL 4.19 patched kernel
+name: Build Redmi S2 YSL 4.19 build-34 camera baseline
 
 on:
   push:
-    branches: [main]
+    branches: [main, ysl-camera-build34-baseline-20261209]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
@@ -72,6 +72,19 @@ jobs:
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
           git diff --check
 
+      - name: Verify build-34 camera baseline
+        working-directory: kernel-src
+        run: |
+          if grep -Fq 'drop_reconfig != 1' drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c; then
+            echo "Unexpected Mido drop_reconfig patch in camera_v2" >&2
+            exit 1
+          fi
+          if grep -Fq 'cont_bufs->paddr - cont_bufs->index' techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c; then
+            echo "Unexpected experimental DMA-BUF cleanup patch" >&2
+            exit 1
+          fi
+          git diff --check
+
       - name: Prepare build environment
         working-directory: build-config
         run: |
@@ -112,7 +125,7 @@ jobs:
       - name: Upload kernel ZIP and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-AW2013-Charge-LED-Kernel
+          name: YSL-Build34-Camera-Baseline
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
