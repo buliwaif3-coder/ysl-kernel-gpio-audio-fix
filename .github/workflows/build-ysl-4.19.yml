@@ -2,7 +2,7 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
   push:
-    branches: [main]
+    branches: [main, camera-snapshot-accept-frame-test]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
@@ -70,6 +70,13 @@ jobs:
           git apply ../build-config/patches/YSL_AW2013_Charge_LED.patch
           grep -Fqx "CONFIG_LEDS_AW2013_MI8953=y" ../build-config/running-4.19.config
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+          git diff --check
+
+      - name: Restore Kaite snapshot accept_frame handling for controllable PIX capture
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_snapshot_accept_frame_Kaite_restore.patch
+          git apply ../build-config/patches/YSL_4.19_snapshot_accept_frame_Kaite_restore.patch
           git diff --check
 
       - name: Prepare build environment
