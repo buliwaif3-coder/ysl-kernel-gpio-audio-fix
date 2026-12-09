@@ -74,6 +74,7 @@ Kernel source: Mika-Room/mi8953-kernel
 Kernel source commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
 Audio patch: patches/YSL_4.19_Kaite_active_branch_candidate.patch
 Audio patch SHA-256: $PATCH_SHA
+Camera baseline: build #34; no Mido/Vince drop_reconfig or experimental DMA-BUF patches.
 Image.gz-dtb SHA-256: $IMAGE_SHA
 Installer: AnyKernel3; preserves/repackages the existing boot ramdisk.
 Magisk: bundled magiskboot and ak3-core Magisk metadata handling.
