@@ -1,6 +1,6 @@
 --- a/drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
 +++ b/drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
-@@ -1033,6 +1033,13 @@
+@@ -1033,4 +1033,11 @@
  		goto err_put;
  	}
  
