@@ -3,7 +3,7 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
   push:
-    branches: [main]
+    branches: [main, aw2013-native-charge-led]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
@@ -58,11 +58,13 @@ jobs:
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
 
-      - name: Apply YSL SCO DAI mapping and speaker PA fixes
+      - name: Apply known-good YSL audio fixes and native AW2013 charge LED
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git apply --check ../build-config/patches/YSL_AW2013_native_charging.patch
+          git apply ../build-config/patches/YSL_AW2013_native_charging.patch
           : > .scmversion
           git diff --check
 
@@ -71,13 +73,16 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
-      - name: Verify YSL SCO DAI map and GPIO139 audio wiring
+      - name: Verify YSL SCO DAI map, GPIO139 audio wiring, and AW2013 LED wiring
         working-directory: build-config
         run: |
           bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
+          grep -q 'CONFIG_LEDS_AW2013_MI8953=y' running-4.19.config
+          grep -q 'AW2013_LED(white, 0)' "$GITHUB_WORKSPACE/kernel-src/arch/arm64/boot/dts/vendor/qcom/mi8953/common/xiaomi-common.dtsi"
+          grep -q '&led_aw2013' "$GITHUB_WORKSPACE/kernel-src/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi"
+          grep -q 'power_supply_reg_notifier' "$GITHUB_WORKSPACE/kernel-src/techpack/xiaomi-msm8953/leds/leds-aw2013.c"
 
-      # The previous workflow reused a cached Image.gz-dtb and rebuilt only
-      # modules. These fixes are built into the kernel, so force a clean image build.
+      # Rebuild the kernel image from the pinned source and both narrow patches.
       - name: Remove all cached kernel build outputs
         working-directory: build-config
         run: |
@@ -111,7 +116,7 @@ jobs:
       - name: Upload compiled kernel and flashable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-Patched-Kernel
+          name: YSL-4.19-AW2013-Native-Charge-LED
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
