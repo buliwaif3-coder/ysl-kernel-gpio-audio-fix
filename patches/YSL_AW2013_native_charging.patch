@@ -1,0 +1,114 @@
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -15,9 +15,11 @@
+ #include <linux/delay.h>
+ #include <linux/i2c.h>
+ #include <linux/init.h>
++#include <linux/kernel.h>
+ #include <linux/leds.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
++#include <linux/power_supply.h>
+ #include <linux/slab.h>
+ #include <linux/regulator/consumer.h>
+ #include <xiaomi-msm8953/leds_aw2013.h>
+@@ -56,12 +58,15 @@
+ 	struct led_classdev cdev;
+ 	struct aw2013_platform_data *pdata;
+ 	struct work_struct brightness_work;
++	struct work_struct charging_work;
++	struct notifier_block psy_nb;
+ 	struct mutex lock;
+ 	struct regulator *vdd;
+ 	struct regulator *vcc;
+ 	int num_leds;
+ 	int id;
+ 	bool poweron;
++	bool psy_notifier_registered;
+ };
+ 
+ static int aw2013_write(struct aw2013_led *led, u8 reg, u8 val)
+@@ -308,6 +313,55 @@
+ 	schedule_work(&led->brightness_work);
+ }
+ 
++/* Keep the YSL white charge indicator in sync with USB/DC power. */
++static bool aw2013_is_external_power_online(void)
++{
++	static const char * const supply_names[] = { "usb", "dc" };
++	union power_supply_propval val;
++	struct power_supply *psy;
++	int i;
++	bool online = false;
++
++	for (i = 0; i < ARRAY_SIZE(supply_names); i++) {
++		psy = power_supply_get_by_name(supply_names[i]);
++		if (!psy)
++			continue;
++
++		if (!power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE,
++					       &val) && val.intval > 0)
++			online = true;
++
++		power_supply_put(psy);
++		if (online)
++			break;
++	}
++
++	return online;
++}
++
++static void aw2013_charging_work(struct work_struct *work)
++{
++	struct aw2013_led *led = container_of(work, struct aw2013_led,
++					      charging_work);
++	enum led_brightness brightness;
++
++	brightness = aw2013_is_external_power_online() ?
++		led->cdev.max_brightness : LED_OFF;
++	aw2013_set_brightness(&led->cdev, brightness);
++}
++
++static int aw2013_power_supply_notifier(struct notifier_block *nb,
++					unsigned long event, void *data)
++{
++	struct aw2013_led *led = container_of(nb, struct aw2013_led, psy_nb);
++
++	(void)data;
++	if (event == PSY_EVENT_PROP_CHANGED)
++		schedule_work(&led->charging_work);
++
++	return NOTIFY_OK;
++}
++
+ static ssize_t aw2013_store_blink(struct device *dev,
+ 			     struct device_attribute *attr,
+ 			     const char *buf, size_t len)
+@@ -587,6 +641,16 @@
+ 	}
+ 
+ 	i2c_set_clientdata(client, led_array);
++	INIT_WORK(&led_array->charging_work, aw2013_charging_work);
++	led_array->psy_nb.notifier_call = aw2013_power_supply_notifier;
++	ret = power_supply_reg_notifier(&led_array->psy_nb);
++	if (ret) {
++		dev_warn(&client->dev,
++			 "unable to register power-supply notifier: %d\n", ret);
++	} else {
++		led_array->psy_notifier_registered = true;
++		schedule_work(&led_array->charging_work);
++	}
+ 
+ 	return 0;
+ 
+@@ -602,6 +666,10 @@
+ 	struct aw2013_led *led_array = i2c_get_clientdata(client);
+ 	int i, parsed_leds = led_array->num_leds;
+ 
++	if (led_array->psy_notifier_registered)
++		power_supply_unreg_notifier(&led_array->psy_nb);
++	cancel_work_sync(&led_array->charging_work);
++
+ 	for (i = 0; i < parsed_leds; i++) {
+ 		sysfs_remove_group(&led_array[i].cdev.dev->kobj,
+ 				&aw2013_led_attr_group);
