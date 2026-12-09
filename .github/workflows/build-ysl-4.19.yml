@@ -1,4 +1,3 @@
-
 name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
@@ -17,7 +16,6 @@ on:
 permissions:
   contents: read
 
-# Never run two full YSL builds for the same ref at the same time.
 concurrency:
   group: ysl-4.19-${{ github.ref }}
   cancel-in-progress: false
@@ -26,21 +24,20 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
-
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v4
         with:
           path: build-config
 
-      - name: Validate build scripts before any compilation
+      - name: Validate build scripts before compilation
         working-directory: build-config
         run: |
           bash -n ./build_ysl_4.19.sh
           bash -n ./make_ysl_recovery_flashable_zip.sh
           bash -n ./scripts/verify_ysl_audio_wiring.sh
 
-      - name: Checkout exact kernel source
+      - name: Checkout exact golden kernel source
         uses: actions/checkout@v4
         with:
           repository: Mika-Room/mi8953-kernel
@@ -48,7 +45,7 @@ jobs:
           fetch-depth: 1
           path: kernel-src
 
-      - name: Install kernel build dependencies
+      - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -58,7 +55,7 @@ jobs:
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
 
-      - name: Apply YSL SCO DAI mapping and speaker PA fixes
+      - name: Apply known-good YSL audio fixes
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
@@ -66,7 +63,7 @@ jobs:
           : > .scmversion
           git diff --check
 
-      - name: Integrate YSL AW2013 charge LED into the kernel
+      - name: Integrate YSL AW2013 charge LED
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_AW2013_Charge_LED.patch
@@ -80,22 +77,17 @@ jobs:
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
 
-      - name: Verify YSL SCO DAI map and GPIO139 audio wiring
+      - name: Verify YSL audio wiring
         working-directory: build-config
         run: |
           bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
 
-      # The previous workflow reused a cached Image.gz-dtb and rebuilt only
-      # modules. These fixes are built into the kernel, so force a clean image build.
-      - name: Remove all cached kernel build outputs
+      - name: Remove cached build outputs
         working-directory: build-config
         run: |
           rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output \
             YSL_Kaite_4.19_AnyKernel3_TEMPLATE \
             YSL_Kaite_4.19.325_Recovery_Flashable.zip SHA256SUMS.txt
-          test ! -e out-ysl-4.19
-          test ! -e early-artifact
-          test ! -e ysl-4.19.325-build-output
 
       - name: Clean build kernel image and modules
         working-directory: build-config
@@ -108,7 +100,7 @@ jobs:
           test -s ysl-4.19.325-build-output/Image.gz-dtb
           sha256sum early-artifact/Image.gz-dtb ysl-4.19.325-build-output/Image.gz-dtb
 
-      - name: Package recovery-flashable AnyKernel ZIP
+      - name: Package recovery-flashable ZIP
         working-directory: build-config
         run: |
           mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
@@ -117,61 +109,10 @@ jobs:
           unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
           sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip > SHA256SUMS.txt
 
-      - name: Upload compiled kernel and flashable ZIP
+      - name: Upload kernel ZIP and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-Patched-Kernel
-          path: |
-            build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
-            build-config/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 14
-      - name: Prepare build environment
-        working-directory: build-config
-        run: |
-          ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
-
-      - name: Verify YSL SCO DAI map and GPIO139 audio wiring
-        working-directory: build-config
-        run: |
-          bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
-
-      # The previous workflow reused a cached Image.gz-dtb and rebuilt only
-      # modules. These fixes are built into the kernel, so force a clean image build.
-      - name: Remove all cached kernel build outputs
-        working-directory: build-config
-        run: |
-          rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output \
-            YSL_Kaite_4.19_AnyKernel3_TEMPLATE \
-            YSL_Kaite_4.19.325_Recovery_Flashable.zip SHA256SUMS.txt
-          test ! -e out-ysl-4.19
-          test ! -e early-artifact
-          test ! -e ysl-4.19.325-build-output
-
-      - name: Clean build kernel image and modules
-        working-directory: build-config
-        env:
-          LLVM_VER: "13"
-          JOBS: "2"
-        run: |
-          bash ./build_ysl_4.19.sh all
-          test -s early-artifact/Image.gz-dtb
-          test -s ysl-4.19.325-build-output/Image.gz-dtb
-          sha256sum early-artifact/Image.gz-dtb ysl-4.19.325-build-output/Image.gz-dtb
-
-      - name: Package recovery-flashable AnyKernel ZIP
-        working-directory: build-config
-        run: |
-          mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
-          unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
-          bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output
-          unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
-          sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip > SHA256SUMS.txt
-
-      - name: Upload compiled kernel and flashable ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: YSL-4.19-Patched-Kernel
+          name: YSL-4.19-AW2013-Charge-LED-Kernel
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
