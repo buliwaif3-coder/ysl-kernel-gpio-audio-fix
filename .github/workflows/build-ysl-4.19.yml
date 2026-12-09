@@ -2,7 +2,7 @@ name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
   push:
-    branches: [main]
+    branches: [main, camera-bufmgr-fix-test]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
