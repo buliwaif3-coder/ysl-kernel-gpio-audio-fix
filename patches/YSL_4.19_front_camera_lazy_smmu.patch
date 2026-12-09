@@ -1,0 +1,14 @@
+--- a/drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
++++ b/drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
+@@ -1033,6 +1033,13 @@
+ 		goto err_put;
+ 	}
+ 
++	/*
++	 * Match the 4.9 camera path: retain the IOMMU mapping for the
++	 * lifetime of the dma_buf instead of tearing it down on every
++	 * attachment unmap. This uses msm_dma_map_sg_attrs() in ION.
++	 */
++	attach->dma_map_attrs |= DMA_ATTR_DELAYED_UNMAP;
++
+ 	table = dma_buf_map_attachment(attach, dma_dir);
