@@ -1,7 +1,7 @@
 diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
 --- a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
 +++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
-@@ -624,9 +624,12 @@ static void msm_isp_update_framedrop_reg(struct msm_vfe_axi_stream *stream_info,
+@@ -624,3 +624,6 @@
 -	if (stream_info->undelivered_request_cnt > 0)
 +	if (stream_info->undelivered_request_cnt > 0 &&
 +		drop_reconfig != 1)
@@ -9,6 +9,3 @@ diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c b/drive
  			MSM_VFE_STREAM_STOP_PERIOD;
 +	if (stream_info->controllable_output && drop_reconfig == 1)
 +		stream_info->current_framedrop_period = 1;
- 	/*
- 	 * re-configure the period pattern, only if it's not already
- 	 * set to what we want
