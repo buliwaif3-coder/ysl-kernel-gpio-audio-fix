@@ -72,6 +72,14 @@ jobs:
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
           git diff --check
 
+      - name: Fix camera buffer queue only after successful mapping
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_Camera_BufMgr_Map_Before_Queue.patch
+          git apply ../build-config/patches/YSL_Camera_BufMgr_Map_Before_Queue.patch
+          git diff --check
+          test "$(git diff --numstat -- drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c | awk '{print $1 \" \" $2}')" = "18 6"
+
       - name: Prepare build environment
         working-directory: build-config
         run: |
