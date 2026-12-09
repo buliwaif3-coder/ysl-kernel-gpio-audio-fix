@@ -1,5 +1,5 @@
 name: Build Redmi S2 YSL 4.19 patched kernel
-run-name: Camera buffer mapping test #45
+run-name: YSL front camera EEPROM sequence fix #49
 
 on:
   push:
@@ -73,13 +73,42 @@ jobs:
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
           git diff --check
 
-      - name: Fix camera buffer queue only after successful mapping
+      - name: Fix YSL front-camera EEPROM power sequence
         working-directory: kernel-src
         run: |
-          git apply --check ../build-config/patches/YSL_Camera_BufMgr_Map_Before_Queue.patch
-          git apply ../build-config/patches/YSL_Camera_BufMgr_Map_Before_Queue.patch
+          PATCH=../build-config/patches/YSL_Front_Camera_EEPROM_Power_Sequence.patch
+          DTS=arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi
+          git apply --check "$PATCH"
+          git apply "$PATCH"
           git diff --check
-          test "$(git diff --numstat -- drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c | awk '{print $1, $2}')" = "18 6"
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          dts = Path("arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi").read_text()
+          expected_types = ["sensor_gpio", "sensor_vreg", "sensor_vreg",
+                            "sensor_gpio", "sensor_gpio", "sensor_vreg",
+                            "sensor_clk", "sensor_gpio"]
+          expected_values = ["sensor_gpio_reset", "cam_vana", "cam_vdig",
+                             "sensor_gpio_vana", "sensor_gpio_vdig", "cam_vio",
+                             "sensor_cam_mclk", "sensor_gpio_reset"]
+          for node in ("eeprom2:", "eeprom3:"):
+              start = dts.index(node)
+              end = dts.index("\n\t};", start)
+              block = dts[start:end]
+              def strings(prop):
+                  m = re.search(r"\\b" + re.escape(prop) + r"\\s*=([^;]*);", block, re.S)
+                  assert m, f"{node}: missing {prop}"
+                  return re.findall(r'"([^"]+)"', m.group(1))
+              def numbers(prop):
+                  m = re.search(r"\\b" + re.escape(prop) + r"\\s*=\\s*<([^>]*)>;", block, re.S)
+                  assert m, f"{node}: missing {prop}"
+                  return re.findall(r"\\d+", m.group(1))
+              assert strings("qcom,cam-power-seq-type") == expected_types, node
+              assert strings("qcom,cam-power-seq-val") == expected_values, node
+              assert len(numbers("qcom,cam-power-seq-cfg-val")) == 8, node
+              assert len(numbers("qcom,cam-power-seq-delay")) == 8, node
+          print("YSL front EEPROM power-sequence arrays: 8/8 aligned in both modules")
+          PY
 
       - name: Prepare build environment
         working-directory: build-config
