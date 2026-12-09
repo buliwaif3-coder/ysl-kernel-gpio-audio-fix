@@ -1,0 +1,40 @@
+--- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi
++++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi
+@@ -304,6 +304,7 @@
+ 			"CAM_VANA2";
+ 		qcom,cam-power-seq-type = "sensor_gpio",
+ 			"sensor_vreg",
++			"sensor_vreg",
+ 			"sensor_gpio",
+ 			"sensor_gpio",
+ 			"sensor_vreg",
+@@ -317,8 +318,8 @@
+ 			"cam_vio",
+ 			"sensor_cam_mclk",
+ 			"sensor_gpio_reset";
+-		qcom,cam-power-seq-cfg-val = <0 1 1 1 1 24000000 1>;
+-		qcom,cam-power-seq-delay = <1 5 0 0 5 1 5>;
++		qcom,cam-power-seq-cfg-val = <0 1 1 1 1 1 24000000 1>;
++		qcom,cam-power-seq-delay = <1 5 5 0 0 5 1 5>;
+ 	        qcom,sensor-mode = <0>;
+ 		status = "ok";
+ 		clocks = <&clock_gcc clk_mclk1_clk_src>,
+@@ -367,6 +368,7 @@
+ 			"CAM_VANA2";
+ 		qcom,cam-power-seq-type = "sensor_gpio",
+ 			"sensor_vreg",
++			"sensor_vreg",
+ 			"sensor_gpio",
+ 			"sensor_gpio",
+ 			"sensor_vreg",
+@@ -380,8 +382,8 @@
+ 			"cam_vio",
+ 			"sensor_cam_mclk",
+ 			"sensor_gpio_reset";
+-		qcom,cam-power-seq-cfg-val = <0 1 1 1 1 24000000 1>;
+-		qcom,cam-power-seq-delay = <1 5 0 0 5 1 5>;
++		qcom,cam-power-seq-cfg-val = <0 1 1 1 1 1 24000000 1>;
++		qcom,cam-power-seq-delay = <1 5 5 0 0 5 1 5>;
+ 		qcom,sensor-mode = <0>;
+ 		status = "ok";
+ 		clocks = <&clock_gcc clk_mclk1_clk_src>,
