@@ -1,0 +1,87 @@
+--- a/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
++++ b/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
+@@ -255,15 +255,14 @@
+ 		if ((cont_bufs->sessid == session) &&
+ 		(cont_bufs->strid == stream)) {
+ 			if (cnt == 1 && unmap == 1) {
+-				/* dma_buf_vunmap ignored vaddr(2nd argument) */
+-				dma_buf_vunmap(cont_bufs->dmabuf, NULL);
++				/* Pass the original vmap base address to the exporter. */
++				dma_buf_vunmap(cont_bufs->dmabuf,
++					cont_bufs->paddr - cont_bufs->index);
+ 				rc = dma_buf_end_cpu_access(cont_bufs->dmabuf,
+ 					DMA_BIDIRECTIONAL);
+-				if (rc) {
+-					pr_err("Failed in end cpu access, dmabuf=%pK",
+-						cont_bufs->dmabuf);
+-					return;
+-				}
++				if (rc)
++					pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\\n",
++						cont_bufs->dmabuf, rc);
+ 				dma_buf_put(cont_bufs->dmabuf);
+ 			}
+ 			list_del_init(&cont_bufs->entry);
+@@ -326,9 +325,10 @@
+ 					struct msm_buf_mngr_main_cont_info
+ 					*cont_cmd)
+ {
+-	int rc = 0, i = 0;
++	int rc = 0, i = 0, end_rc;
++	bool cpu_access_started = false, vmap_done = false;
+ 	struct dma_buf *dmabuf = NULL;
+-	struct msm_camera_user_buf_cont_t *iaddr, *temp_addr;
++	struct msm_camera_user_buf_cont_t *iaddr = NULL, *temp_addr;
+ 	struct msm_buf_mngr_user_buf_cont_info *new_entry, *bufs, *save;
+ 	size_t size;
+ 
+@@ -382,15 +382,18 @@
+ 		 */
+ 		rc = dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+ 		if (rc) {
+-			pr_err("dma begin access failed rc=%d", rc);
+-			return rc;
++			pr_err("dma begin access failed rc=%d\\n", rc);
++			goto free_ion_handle;
+ 		}
++		cpu_access_started = true;
+ 		iaddr = dma_buf_vmap(dmabuf);
+ 		if (IS_ERR_OR_NULL(iaddr)) {
+ 			pr_err("dma_buf_vmap failed\\n");
++			iaddr = NULL;
+ 			rc = -EINVAL;
+-			goto free_ion_handle;
++			goto free_list;
+ 		}
++		vmap_done = true;
+ 		for (i = 0; i < cont_cmd->cnt; i++) {
+ 			temp_addr = iaddr + i;
+ 			if (temp_addr->buf_cnt >
+@@ -439,15 +442,21 @@
+ 		}
+ 	}
+ 	// ion_unmap_kernel(dev->ion_client, ion_handle);
+-	dma_buf_vunmap(dmabuf, iaddr);
+-	rc = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
+-	if (rc) {
+-		pr_err("Failed in end cpu access, dmabuf=%pK", dmabuf);
+-		return rc;
++	if (vmap_done)
++		dma_buf_vunmap(dmabuf, iaddr);
++	if (cpu_access_started) {
++		end_rc = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
++		if (end_rc) {
++			pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\\n",
++				dmabuf, end_rc);
++			if (!rc)
++				rc = end_rc;
++		}
+ 	}
+ free_ion_handle:
+ 	// ion_free(dev->ion_client, ion_handle);
+-	dma_buf_put(dmabuf);
++	if (dmabuf)
++		dma_buf_put(dmabuf);
+ end:
+ 	mutex_unlock(&dev->cont_mutex);
+ 	return rc;
