@@ -86,6 +86,7 @@ jobs:
         run: |
           git apply --check ../build-config/patches/YSL_4.19_camera_drop_reconfig.patch
           git apply ../build-config/patches/YSL_4.19_camera_drop_reconfig.patch
+          grep -Fq "drop_reconfig != 1" ../build-config/patches/YSL_4.19_camera_drop_reconfig.patch
           grep -Fq "drop_reconfig != 1" drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
           grep -Fq "stream_info->current_framedrop_period = 1;" drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
           git diff --check
