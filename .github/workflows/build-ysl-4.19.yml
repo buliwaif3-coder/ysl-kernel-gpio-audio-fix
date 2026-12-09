@@ -1,4 +1,5 @@
 name: Build Redmi S2 YSL 4.19 patched kernel
+run-name: Camera buffer mapping test #45
 
 on:
   push:
