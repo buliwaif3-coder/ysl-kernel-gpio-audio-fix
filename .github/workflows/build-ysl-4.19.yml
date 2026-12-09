@@ -71,7 +71,10 @@ jobs:
         run: |
           git apply --check ../build-config/patches/YSL_AW2013_Charge_LED.patch
           git apply ../build-config/patches/YSL_AW2013_Charge_LED.patch
-          grep -q '^CONFIG_LEDS_AW2013_MI8953=y
+          grep -Fqx "CONFIG_LEDS_AW2013_MI8953=y" ../build-config/running-4.19.config
+          grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+          git diff --check
+
       - name: Prepare build environment
         working-directory: build-config
         run: |
@@ -123,10 +126,6 @@ jobs:
             build-config/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
- ../build-config/running-4.19.config
-          grep -q 'aw2013,charge-indicator' arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
-          git diff --check
-
       - name: Prepare build environment
         working-directory: build-config
         run: |
