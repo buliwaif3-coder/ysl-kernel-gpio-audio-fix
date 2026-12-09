@@ -1,0 +1,54 @@
+diff --git a/drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c b/drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c
+index 0000000..0000000 100644
+--- a/drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c
++++ b/drivers/media/platform/msm/camera_v2/msm_buf_mgr/msm_generic_buf_mgr.c
+@@ -77,9 +77,6 @@ static int32_t msm_buf_mngr_get_buf(struct msm_buf_mngr_device *dev,
+ 	new_entry->session_id = buf_info->session_id;
+ 	new_entry->stream_id = buf_info->stream_id;
+ 	new_entry->index = new_entry->vb2_v4l2_buf->vb2_buf.index;
+-	spin_lock_irqsave(&dev->buf_q_spinlock, flags);
+-	list_add_tail(&new_entry->entry, &dev->buf_qhead);
+-	spin_unlock_irqrestore(&dev->buf_q_spinlock, flags);
+ 	buf_info->index = new_entry->vb2_v4l2_buf->vb2_buf.index;
+ 	if (buf_info->type == MSM_CAMERA_BUF_MNGR_BUF_USER) {
+ 		mutex_lock(&dev->cont_mutex);
+@@ -94,6 +91,15 @@ static int32_t msm_buf_mngr_get_buf(struct msm_buf_mngr_device *dev,
+ 		}
+ 		mutex_unlock(&dev->cont_mutex);
+ 	}
++	if (!rc) {
++		spin_lock_irqsave(&dev->buf_q_spinlock, flags);
++		list_add_tail(&new_entry->entry, &dev->buf_qhead);
++		spin_unlock_irqrestore(&dev->buf_q_spinlock, flags);
++	} else {
++		pr_err("List not empty or msm_buf_mngr_hdl_cont_get_buf failed %pK\n",
++			new_entry->vb2_v4l2_buf);
++		kfree(new_entry);
++	}
+ 	return rc;
+ }
+@@ -131,9 +137,6 @@ static int32_t msm_buf_mngr_get_buf_by_idx(struct msm_buf_mngr_device *dev,
+ 	new_entry->session_id = buf_info->session_id;
+ 	new_entry->stream_id = buf_info->stream_id;
+ 	new_entry->index = new_entry->vb2_v4l2_buf->vb2_buf.index;
+-	spin_lock_irqsave(&dev->buf_q_spinlock, flags);
+-	list_add_tail(&new_entry->entry, &dev->buf_qhead);
+-	spin_unlock_irqrestore(&dev->buf_q_spinlock, flags);
+ 	if (buf_info->type == MSM_CAMERA_BUF_MNGR_BUF_USER) {
+ 		mutex_lock(&dev->cont_mutex);
+ 		if (!list_empty(&dev->cont_qhead)) {
+@@ -146,6 +149,15 @@ static int32_t msm_buf_mngr_get_buf_by_idx(struct msm_buf_mngr_device *dev,
+ 		}
+ 		mutex_unlock(&dev->cont_mutex);
+ 	}
++	if (!rc) {
++		spin_lock_irqsave(&dev->buf_q_spinlock, flags);
++		list_add_tail(&new_entry->entry, &dev->buf_qhead);
++		spin_unlock_irqrestore(&dev->buf_q_spinlock, flags);
++	} else {
++		pr_err("List not empty or msm_buf_mngr_hdl_cont_get_buf failed %pK\n",
++			new_entry->vb2_v4l2_buf);
++		kfree(new_entry);
++	}
+ 	return rc;
+ }
