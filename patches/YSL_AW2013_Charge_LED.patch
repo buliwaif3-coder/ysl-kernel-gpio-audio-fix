@@ -145,9 +145,12 @@
  				&aw2013_led_attr_group);
 --- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
 +++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
-@@ -12,4 +12,5 @@
- 
- &led_aw2013 {
+@@ -8,4 +8,9 @@
+ &spidev_ir {
  	status = "okay";
-+	aw2013,charge-indicator;
  };
++
++&led_aw2013 {
++	status = "okay";
++	aw2013,charge-indicator;
++};
