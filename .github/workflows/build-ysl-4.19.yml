@@ -81,6 +81,15 @@ jobs:
           grep -Fq "cont_bufs->paddr - cont_bufs->index" techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
           git diff --check
 
+      - name: Restore controllable-output frame period during reconfiguration
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_camera_drop_reconfig.patch
+          git apply ../build-config/patches/YSL_4.19_camera_drop_reconfig.patch
+          grep -Fq "drop_reconfig != 1" drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
+          grep -Fq "stream_info->current_framedrop_period = 1;" drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
+          git diff --check
+
       - name: Prepare build environment
         working-directory: build-config
         run: |
