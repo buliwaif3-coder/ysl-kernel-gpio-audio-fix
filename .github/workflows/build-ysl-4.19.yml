@@ -1,9 +1,8 @@
-
 name: Build Redmi S2 YSL 4.19 patched kernel
 
 on:
   push:
-    branches: [main, aw2013-native-charge-led]
+    branches: [main, aw2013-native-charge-led, camera-vfe40-ub-test]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
@@ -58,13 +57,15 @@ jobs:
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
 
-      - name: Apply known-good YSL audio fixes and native AW2013 charge LED
+      - name: Apply known-good audio, native AW2013 LED, and VFE40 camera fix
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply --check ../build-config/patches/YSL_AW2013_native_charging.patch
           git apply ../build-config/patches/YSL_AW2013_native_charging.patch
+          git apply --check ../build-config/patches/YSL_4.19_VFE40_UB_Kaite_Backport.patch
+          git apply ../build-config/patches/YSL_4.19_VFE40_UB_Kaite_Backport.patch
           : > .scmversion
           git diff --check
 
@@ -82,7 +83,7 @@ jobs:
           grep -q '&led_aw2013' "$GITHUB_WORKSPACE/kernel-src/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi"
           grep -q 'power_supply_reg_notifier' "$GITHUB_WORKSPACE/kernel-src/techpack/xiaomi-msm8953/leds/leds-aw2013.c"
 
-      # Rebuild the kernel image from the pinned source and both narrow patches.
+      # Rebuild the kernel image from the pinned source and all three narrow patches.
       - name: Remove all cached kernel build outputs
         working-directory: build-config
         run: |
@@ -116,7 +117,7 @@ jobs:
       - name: Upload compiled kernel and flashable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-AW2013-Native-Charge-LED
+          name: YSL-4.19-VFE40-UB-Test-AW2013-LED
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
