@@ -99,7 +99,7 @@ jobs:
                   assert m, f"{node}: missing {prop}"
                   return re.findall(r'"([^"]+)"', m.group(1))
               def numbers(prop):
-                  m = re.search(r"\b" + re.escape(prop) + r"\s*=\\s*<([^>]*)>;", block, re.S)
+                  m = re.search(r"\b" + re.escape(prop) + r"\s*=\s*<([^>]*)>;", block, re.S)
                   assert m, f"{node}: missing {prop}"
                   return re.findall(r"\d+", m.group(1))
               assert strings("qcom,cam-power-seq-type") == expected_types, node
