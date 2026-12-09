@@ -72,6 +72,14 @@ jobs:
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
           git diff --check
 
+      - name: Restore Kaite-compatible delayed SMMU mapping for camera buffers
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_front_camera_lazy_smmu.patch
+          git apply ../build-config/patches/YSL_4.19_front_camera_lazy_smmu.patch
+          grep -Fq "attach->dma_map_attrs |= DMA_ATTR_DELAYED_UNMAP;" drivers/media/platform/msm/camera_v2/common/cam_smmu_api.c
+          git diff --check
+
       - name: Prepare build environment
         working-directory: build-config
         run: |
@@ -112,7 +120,7 @@ jobs:
       - name: Upload kernel ZIP and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-4.19-AW2013-Charge-LED-Kernel
+          name: YSL-4.19-AW2013-LED-Camera-SMMU-Fix
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
