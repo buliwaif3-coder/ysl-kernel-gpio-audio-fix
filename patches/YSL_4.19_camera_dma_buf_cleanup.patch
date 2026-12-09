@@ -1,6 +1,8 @@
+diff --git a/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c b/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
+index 7951bcd..7561399 100644
 --- a/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
 +++ b/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c
-@@ -255,15 +255,14 @@
+@@ -255,15 +255,14 @@ static void msm_buf_mngr_contq_listdel(struct msm_buf_mngr_device *dev,
  		if ((cont_bufs->sessid == session) &&
  		(cont_bufs->strid == stream)) {
  			if (cnt == 1 && unmap == 1) {
@@ -17,12 +19,12 @@
 -					return;
 -				}
 +				if (rc)
-+					pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\\n",
++					pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\n",
 +						cont_bufs->dmabuf, rc);
  				dma_buf_put(cont_bufs->dmabuf);
  			}
  			list_del_init(&cont_bufs->entry);
-@@ -326,9 +325,10 @@
+@@ -326,9 +325,10 @@ static int msm_buf_mngr_handle_cont_cmd(struct msm_buf_mngr_device *dev,
  					struct msm_buf_mngr_main_cont_info
  					*cont_cmd)
  {
@@ -35,19 +37,19 @@
  	struct msm_buf_mngr_user_buf_cont_info *new_entry, *bufs, *save;
  	size_t size;
  
-@@ -382,15 +382,18 @@
+@@ -382,15 +382,18 @@ static int msm_buf_mngr_handle_cont_cmd(struct msm_buf_mngr_device *dev,
  		 */
  		rc = dma_buf_begin_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
  		if (rc) {
 -			pr_err("dma begin access failed rc=%d", rc);
 -			return rc;
-+			pr_err("dma begin access failed rc=%d\\n", rc);
++			pr_err("dma begin access failed rc=%d\n", rc);
 +			goto free_ion_handle;
  		}
 +		cpu_access_started = true;
  		iaddr = dma_buf_vmap(dmabuf);
  		if (IS_ERR_OR_NULL(iaddr)) {
- 			pr_err("dma_buf_vmap failed\\n");
+ 			pr_err("dma_buf_vmap failed\n");
 +			iaddr = NULL;
  			rc = -EINVAL;
 -			goto free_ion_handle;
@@ -57,7 +59,7 @@
  		for (i = 0; i < cont_cmd->cnt; i++) {
  			temp_addr = iaddr + i;
  			if (temp_addr->buf_cnt >
-@@ -439,15 +442,21 @@
+@@ -439,15 +442,21 @@ free_list:
  		}
  	}
  	// ion_unmap_kernel(dev->ion_client, ion_handle);
@@ -71,7 +73,7 @@
 +	if (cpu_access_started) {
 +		end_rc = dma_buf_end_cpu_access(dmabuf, DMA_BIDIRECTIONAL);
 +		if (end_rc) {
-+			pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\\n",
++			pr_err("Failed in end cpu access, dmabuf=%pK rc=%d\n",
 +				dmabuf, end_rc);
 +			if (!rc)
 +				rc = end_rc;
