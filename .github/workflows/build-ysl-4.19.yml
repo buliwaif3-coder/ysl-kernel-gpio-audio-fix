@@ -75,7 +75,7 @@ jobs:
       - name: Verify build-34 camera baseline
         working-directory: kernel-src
         run: |
-          if grep -Fq 'drop_reconfig != 1' drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c; then
+          if grep -Fq 'stream_info->controllable_output && drop_reconfig == 1' drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c; then
             echo "Unexpected Mido drop_reconfig patch in camera_v2" >&2
             exit 1
           fi
