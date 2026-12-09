@@ -77,7 +77,6 @@ jobs:
         working-directory: kernel-src
         run: |
           PATCH=../build-config/patches/YSL_Front_Camera_EEPROM_Power_Sequence.patch
-          DTS=arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi
           git apply --check "$PATCH"
           git apply "$PATCH"
           git diff --check
@@ -96,13 +95,13 @@ jobs:
               end = dts.index("\n\t};", start)
               block = dts[start:end]
               def strings(prop):
-                  m = re.search(r"\\b" + re.escape(prop) + r"\\s*=([^;]*);", block, re.S)
+                  m = re.search(r"\b" + re.escape(prop) + r"\s*=([^;]*);", block, re.S)
                   assert m, f"{node}: missing {prop}"
                   return re.findall(r'"([^"]+)"', m.group(1))
               def numbers(prop):
-                  m = re.search(r"\\b" + re.escape(prop) + r"\\s*=\\s*<([^>]*)>;", block, re.S)
+                  m = re.search(r"\b" + re.escape(prop) + r"\s*=\\s*<([^>]*)>;", block, re.S)
                   assert m, f"{node}: missing {prop}"
-                  return re.findall(r"\\d+", m.group(1))
+                  return re.findall(r"\d+", m.group(1))
               assert strings("qcom,cam-power-seq-type") == expected_types, node
               assert strings("qcom,cam-power-seq-val") == expected_values, node
               assert len(numbers("qcom,cam-power-seq-cfg-val")) == 8, node
