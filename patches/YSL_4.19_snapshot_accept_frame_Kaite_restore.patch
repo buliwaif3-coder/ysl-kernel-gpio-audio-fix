@@ -1,6 +1,6 @@
 --- a/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
 +++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c
-@@ -2404,10 +2404,10 @@
+@@ -2404,13 +2404,13 @@
  		/*Avoid Drop Frame and re-issue pingpong cfg*/
  		/*this notify is per ping and pong buffer*/
  		done_buf->is_drop_reconfig = 1;
