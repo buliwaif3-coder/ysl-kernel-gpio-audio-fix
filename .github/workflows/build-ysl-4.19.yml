@@ -1,5 +1,5 @@
 name: Build Redmi S2 YSL 4.19 patched kernel
-run-name: YSL front camera EEPROM sequence fix #49
+run-name: YSL front camera EEPROM sequence fix #53
 
 on:
   push:
