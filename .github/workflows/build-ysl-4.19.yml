@@ -89,17 +89,17 @@ jobs:
           path = Path("drivers/media/platform/msm/camera_v2/isp/msm_isp_axi_util.c")
           source = path.read_text()
           old = (
-              "\\tif (stream_info->undelivered_request_cnt > 0)\\n"
-              "\\t\\tstream_info->current_framedrop_period =\\n"
-              "\\t\\t\\tMSM_VFE_STREAM_STOP_PERIOD;\\n"
+              "\tif (stream_info->undelivered_request_cnt > 0)\n"
+              "\t\tstream_info->current_framedrop_period =\n"
+              "\t\t\tMSM_VFE_STREAM_STOP_PERIOD;\n"
           )
           new = (
-              "\\tif (stream_info->undelivered_request_cnt > 0 &&\\n"
-              "\\t\\tdrop_reconfig != 1)\\n"
-              "\\t\\tstream_info->current_framedrop_period =\\n"
-              "\\t\\t\\tMSM_VFE_STREAM_STOP_PERIOD;\\n"
-              "\\tif (stream_info->controllable_output && drop_reconfig == 1)\\n"
-              "\\t\\tstream_info->current_framedrop_period = 1;\\n"
+              "\tif (stream_info->undelivered_request_cnt > 0 &&\n"
+              "\t\tdrop_reconfig != 1)\n"
+              "\t\tstream_info->current_framedrop_period =\n"
+              "\t\t\tMSM_VFE_STREAM_STOP_PERIOD;\n"
+              "\tif (stream_info->controllable_output && drop_reconfig == 1)\n"
+              "\t\tstream_info->current_framedrop_period = 1;\n"
           )
           if source.count(old) != 1:
               raise SystemExit("Expected one exact YSL framedrop block; refusing unsafe edit")
