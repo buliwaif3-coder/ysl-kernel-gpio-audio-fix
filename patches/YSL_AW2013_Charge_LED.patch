@@ -145,7 +145,7 @@
  				&aw2013_led_attr_group);
 --- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
 +++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
-@@ -8,4 +8,9 @@
+@@ -8,3 +8,8 @@
  &spidev_ir {
  	status = "okay";
  };
