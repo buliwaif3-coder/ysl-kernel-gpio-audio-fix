@@ -5,17 +5,11 @@
  	bool psy_notifier_registered;
 +	bool low_battery_blink_active;
  };
-@@ -265 +265,4 @@
--	led->cdev.brightness = blinking ? led->cdev.max_brightness : 0;
-+	if (!blinking)
-+		led->cdev.brightness = 0;
-+	else if (!led->cdev.brightness)
-+		led->cdev.brightness = led->cdev.max_brightness;
 @@ -339,3 +340,3 @@ static void aw2013_charge_work(struct work_struct *work)
  	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
  	int rc;
-@@ -367,7 +368,44 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -367,7 +368,42 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
@@ -25,8 +19,8 @@
 +	/*
 +	 * YSL low-battery warning:
 +	 * - While charging below 100%, keep the white LED steadily on.
-+	 * - While unplugged, use the AW2013 hardware breathing engine at <=20%.
-+	 * - Hardware breathing continues while the application processor sleeps.
++	 * - While unplugged, use the AW2013 hardware blink engine at <=20%.
++	 * - Hardware blinking is intended to continue while the application processor sleeps.
 +	 * - All other states remain off.
 +	 */
 +	if (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
@@ -47,10 +41,6 @@
 +			controller->charge_led->pdata->hold_time_ms = 3;
 +			controller->charge_led->pdata->fall_time_ms = 0;
 +			controller->charge_led->pdata->off_time_ms = 3;
-+			controller->charge_led->cdev.brightness =
-+				controller->charge_led->cdev.max_brightness / 5;
-+			if (!controller->charge_led->cdev.brightness)
-+				controller->charge_led->cdev.brightness = 1;
 +			aw2013_led_blink_set(controller->charge_led, 1);
 +			mutex_unlock(&controller->charge_led->pdata->led->lock);
 +			controller->low_battery_blink_active = true;
