@@ -1,4 +1,4 @@
-name: Build Redmi S2 YSL 4.19 build-34 camera baseline
+name: Build Redmi S2 YSL Build 34 AW2013 Low-Battery Blink
 
 on:
   push:
@@ -89,7 +89,7 @@ jobs:
         run: |
           rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output \
             YSL_Kaite_4.19_AnyKernel3_TEMPLATE \
-            YSL_Kaite_4.19.325_Recovery_Flashable.zip SHA256SUMS.txt
+            YSL_Build34_AW2013_LowBattery_Blink_Recovery.zip SHA256SUMS.txt
 
       - name: Clean build kernel image and modules
         working-directory: build-config
@@ -114,7 +114,7 @@ jobs:
       - name: Upload kernel ZIP and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-Build34-Camera-Baseline
+          name: YSL-Build34-AW2013-LowBattery-Blink
           path: |
             build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
             build-config/SHA256SUMS.txt
