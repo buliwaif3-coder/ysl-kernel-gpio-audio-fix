@@ -2,7 +2,7 @@ name: Build Redmi S2 YSL Build 34 AW2013 Low-Battery Blink
 
 on:
   push:
-    branches: [main, ysl-camera-build34-baseline-20261209]
+    branches: [main, ysl-camera-build34-baseline-20261209, aw2013-build77-autonomous-20261210]
     paths:
       - '.github/workflows/**'
       - 'patches/**'
