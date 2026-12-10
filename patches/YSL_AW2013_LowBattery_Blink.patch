@@ -1,6 +1,6 @@
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -35,2 +35,3 @@
+@@ -36,2 +36,3 @@
  #define AW_REG_TIMESET0_BASE		0x37
  #define AW_REG_TIMESET1_BASE		0x38
 +#define AW_REG_TIMESET2_BASE		0x39
