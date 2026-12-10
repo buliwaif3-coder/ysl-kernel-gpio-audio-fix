@@ -5,10 +5,9 @@
  	bool psy_notifier_registered;
 +	bool low_battery_blink_active;
  };
-@@ -339,3 +340,4 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -339,3 +340,3 @@ static void aw2013_charge_work(struct work_struct *work)
  	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
-+	unsigned int next_poll_ms;
  	int rc;
 @@ -367,7 +368,42 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
