@@ -10,7 +10,7 @@
  	enum led_brightness brightness;
 +	unsigned int next_poll_ms;
  	int rc;
-@@ -367,8 +369,30 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -367,7 +369,30 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
