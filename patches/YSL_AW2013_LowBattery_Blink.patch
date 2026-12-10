@@ -1,16 +1,16 @@
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -71,6 +71,7 @@ struct aw2013_led {
+@@ -72,3 +72,4 @@ struct aw2013_led {
  	bool charge_indicator;
  	bool psy_notifier_registered;
 +	bool low_battery_blink_on;
  };
-@@ -338,6 +339,7 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -339,3 +340,4 @@ static void aw2013_charge_work(struct work_struct *work)
  	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
 +	unsigned int next_poll_ms;
  	int rc;
-@@ -365,12 +367,29 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -367,8 +369,30 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
