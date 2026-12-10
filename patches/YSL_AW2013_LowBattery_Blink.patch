@@ -3,44 +3,56 @@
 @@ -72,3 +72,4 @@ struct aw2013_led {
  	bool charge_indicator;
  	bool psy_notifier_registered;
-+	bool low_battery_blink_on;
++	bool low_battery_blink_active;
  };
-@@ -339,3 +340,4 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -339,3 +340,2 @@ static void aw2013_charge_work(struct work_struct *work)
  	union power_supply_propval status, capacity;
- 	enum led_brightness brightness;
-+	unsigned int next_poll_ms;
+-	enum led_brightness brightness;
  	int rc;
-@@ -367,7 +369,30 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -367,7 +368,40 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
+-
+-	if (controller->charge_led->cdev.brightness != brightness)
+-		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
 +	/*
-+	 * YSL low-battery warning:
-+	 * - Charging below 100% has priority and stays steadily lit.
-+	 * - While not charging, blink at 20% or lower.
-+	 * - Stop blinking only after capacity rises above 20%.
-+	 * - All other states remain off.
++	 * Use AW2013 autonomous breathing mode: it continues blinking while
++	 * the application processor is suspended.
++	 * T2/T4 = 1.04s; T1/T3 = minimum 0.13s fade.
 +	 */
 +	if (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 +	    capacity.intval >= 0 && capacity.intval < 100) {
-+		controller->low_battery_blink_on = false;
-+		brightness = controller->charge_led->cdev.max_brightness;
-+		next_poll_ms = 2000;
++		if (controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			aw2013_led_blink_set(controller->charge_led, 0);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = false;
++		}
++		aw2013_set_brightness(&controller->charge_led->cdev,
++				      controller->charge_led->cdev.max_brightness);
 +	} else if (capacity.intval >= 0 && capacity.intval <= 20) {
-+		controller->low_battery_blink_on =
-+			!controller->low_battery_blink_on;
-+		brightness = controller->low_battery_blink_on ?
-+			controller->charge_led->cdev.max_brightness : LED_OFF;
-+		next_poll_ms = 1000;
++		if (!controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			controller->charge_led->pdata->rise_time_ms = 0;
++			controller->charge_led->pdata->hold_time_ms = 3;
++			controller->charge_led->pdata->fall_time_ms = 0;
++			controller->charge_led->pdata->off_time_ms = 3;
++			aw2013_led_blink_set(controller->charge_led, 1);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = true;
++		}
 +	} else {
-+		controller->low_battery_blink_on = false;
-+		brightness = LED_OFF;
-+		next_poll_ms = 2000;
++		if (controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			aw2013_led_blink_set(controller->charge_led, 0);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = false;
++		} else if (controller->charge_led->cdev.brightness != LED_OFF) {
++			aw2013_set_brightness(&controller->charge_led->cdev, LED_OFF);
++		}
 +	}
- 
- 	if (controller->charge_led->cdev.brightness != brightness)
- 		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
 +
 +	schedule_delayed_work(&controller->charge_work,
-+			      msecs_to_jiffies(next_poll_ms));
++			      msecs_to_jiffies(2000));
  }
