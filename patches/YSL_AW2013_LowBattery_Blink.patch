@@ -19,7 +19,7 @@
 +	/*
 +	 * YSL low-battery warning:
 +	 * - While charging below 100%, keep the white LED steadily on.
-+	 * - While unplugged, use the AW2013 hardware blink engine at <=20%.
++	 * - While unplugged, use the AW2013 hardware blink engine at the original LED brightness.
 +	 * - Hardware blinking is intended to continue while the application processor sleeps.
 +	 * - All other states remain off.
 +	 */
