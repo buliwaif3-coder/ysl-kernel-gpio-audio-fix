@@ -108,15 +108,15 @@ jobs:
           mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
           unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
           bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output
-          unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
-          sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip > SHA256SUMS.txt
+          unzip -tq YSL_Build34_AW2013_LowBattery_Blink_Recovery.zip
+          sha256sum YSL_Build34_AW2013_LowBattery_Blink_Recovery.zip > SHA256SUMS.txt
 
       - name: Upload kernel ZIP and checksum
         uses: actions/upload-artifact@v4
         with:
           name: YSL-Build34-AW2013-LowBattery-Blink
           path: |
-            build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
+            build-config/YSL_Build34_AW2013_LowBattery_Blink_Recovery.zip
             build-config/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
