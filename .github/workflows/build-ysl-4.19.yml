@@ -63,13 +63,16 @@ jobs:
           : > .scmversion
           git diff --check
 
-      - name: Integrate YSL AW2013 charge LED
+      - name: Integrate YSL AW2013 charge and low-battery LED
         working-directory: kernel-src
         run: |
           git apply --check ../build-config/patches/YSL_AW2013_Charge_LED.patch
           git apply ../build-config/patches/YSL_AW2013_Charge_LED.patch
+          git apply --check ../build-config/patches/YSL_AW2013_LowBattery_Blink.patch
+          git apply ../build-config/patches/YSL_AW2013_LowBattery_Blink.patch
           grep -Fqx "CONFIG_LEDS_AW2013_MI8953=y" ../build-config/running-4.19.config
           grep -Fq "aw2013,charge-indicator" arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+          grep -Fq "capacity.intval <= 20" techpack/xiaomi-msm8953/leds/leds-aw2013.c
           git diff --check
 
       - name: Verify build-34 camera baseline
