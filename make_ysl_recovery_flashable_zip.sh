@@ -10,7 +10,7 @@ BASE_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd)"
 TEMPLATE_SRC="$BASE_DIR/YSL_Kaite_4.19_AnyKernel3_TEMPLATE"
 BUILD_INPUT="$1"
 EXPECTED="4.19.325-cip136-st20-perf-g1d8096f7bdf2"
-OUT="$BASE_DIR/YSL_Kaite_4.19.325_Recovery_Flashable.zip"
+OUT="$BASE_DIR/YSL_Build34_AW2013_LowBattery_Blink_Recovery.zip"
 
 fail() {
   echo "ERROR: $1" >&2
@@ -41,7 +41,6 @@ for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CON
   grep -qx "$sym=y" "$BUILD/kernel.config" || fail "required built-in kernel option missing: $sym=y"
 done
 
-# Confirm that the audio/Bluetooth fixes are built into this kernel image.
 # AnyKernel deliberately leaves the ROM's module partition untouched.
 for required in anykernel.sh tools/ak3-core.sh tools/magiskboot tools/magiskpolicy tools/busybox META-INF/com/google/android/update-binary; do
   [[ -s "$TEMPLATE_SRC/$required" ]] || fail "AnyKernel template entry missing: $required"
@@ -65,16 +64,14 @@ sed -i \
   -e 's/Compile the patched YSL 4.19 kernel and rebuild this ZIP first./Rebuild it with a valid Image.gz-dtb payload./' \
   "$WORK/anykernel.sh"
 
-PATCH_SHA="$(sha256sum "$BASE_DIR/patches/YSL_4.19_Kaite_active_branch_candidate.patch" | awk '{print $1}')"
 IMAGE_SHA="$(sha256sum "$IMAGE" | awk '{print $1}')"
 cat > "$WORK/YSL_BUILD_INFO.txt" <<INFO
 Device: Xiaomi Redmi S2 / YSL
 Kernel release: $EXPECTED
 Kernel source: Mika-Room/mi8953-kernel
 Kernel source commit: 1d8096f7bdf225da6bce5bece7020f1ee350060e
-Audio patch: patches/YSL_4.19_Kaite_active_branch_candidate.patch
-Audio patch SHA-256: $PATCH_SHA
-Camera baseline: build #34; no Mido/Vince drop_reconfig or experimental DMA-BUF patches.
+Baseline: Build #34, unchanged except AW2013 low-battery LED blinking at 20% and below.
+Changes: AW2013 charge indication and low-battery blinking only; no audio, Bluetooth, or camera modifications.
 Image.gz-dtb SHA-256: $IMAGE_SHA
 Installer: AnyKernel3; preserves/repackages the existing boot ramdisk.
 Magisk: bundled magiskboot and ak3-core Magisk metadata handling.
