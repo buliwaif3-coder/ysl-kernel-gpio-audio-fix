@@ -1,6 +1,6 @@
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -18,7 +18,11 @@
+@@ -18,7 +18,12 @@
  #include <linux/leds.h>
  #include <linux/module.h>
  #include <linux/mutex.h>
@@ -11,6 +11,7 @@
 +#include <linux/string.h>
  #include <linux/regulator/consumer.h>
  #include <xiaomi-msm8953/leds_aw2013.h>
++#define AW_REG_TIMESET2_BASE		0x39
  
 @@ -62,6 +66,12 @@
  	int num_leds;
