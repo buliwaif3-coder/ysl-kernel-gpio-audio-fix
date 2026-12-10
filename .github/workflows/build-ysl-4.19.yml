@@ -35,7 +35,6 @@ jobs:
         run: |
           bash -n ./build_ysl_4.19.sh
           bash -n ./make_ysl_recovery_flashable_zip.sh
-          bash -n ./scripts/verify_ysl_audio_wiring.sh
 
       - name: Checkout exact golden kernel source
         uses: actions/checkout@v4
@@ -54,14 +53,6 @@ jobs:
             libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
             python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
-
-      - name: Apply known-good YSL audio fixes
-        working-directory: kernel-src
-        run: |
-          git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
-          git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
-          : > .scmversion
-          git diff --check
 
       - name: Integrate YSL AW2013 charge and low-battery LED
         working-directory: kernel-src
@@ -92,11 +83,6 @@ jobs:
         working-directory: build-config
         run: |
           ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
-
-      - name: Verify YSL audio wiring
-        working-directory: build-config
-        run: |
-          bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
 
       - name: Remove cached build outputs
         working-directory: build-config
