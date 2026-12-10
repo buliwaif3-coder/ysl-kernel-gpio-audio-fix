@@ -1,0 +1,46 @@
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -71,6 +71,7 @@ struct aw2013_led {
+ 	bool charge_indicator;
+ 	bool psy_notifier_registered;
++	bool low_battery_blink_on;
+ };
+@@ -338,6 +339,7 @@ static void aw2013_charge_work(struct work_struct *work)
+ 	union power_supply_propval status, capacity;
+ 	enum led_brightness brightness;
++	unsigned int next_poll_ms;
+ 	int rc;
+@@ -365,12 +367,29 @@ static void aw2013_charge_work(struct work_struct *work)
+-	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
+-		      capacity.intval >= 0 && capacity.intval < 100) ?
+-		     controller->charge_led->cdev.max_brightness : LED_OFF;
++	/*
++	 * YSL low-battery warning:
++	 * - Charging below 100% has priority and stays steadily lit.
++	 * - While not charging, blink at 20% or lower.
++	 * - Stop blinking only after capacity rises above 20%.
++	 * - All other states remain off.
++	 */
++	if (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
++	    capacity.intval >= 0 && capacity.intval < 100) {
++		controller->low_battery_blink_on = false;
++		brightness = controller->charge_led->cdev.max_brightness;
++		next_poll_ms = 2000;
++	} else if (capacity.intval >= 0 && capacity.intval <= 20) {
++		controller->low_battery_blink_on =
++			!controller->low_battery_blink_on;
++		brightness = controller->low_battery_blink_on ?
++			controller->charge_led->cdev.max_brightness : LED_OFF;
++		next_poll_ms = 500;
++	} else {
++		controller->low_battery_blink_on = false;
++		brightness = LED_OFF;
++		next_poll_ms = 2000;
++	}
+ 
+ 	if (controller->charge_led->cdev.brightness != brightness)
+ 		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
++
++	schedule_delayed_work(&controller->charge_work,
++			      msecs_to_jiffies(next_poll_ms));
+ }
