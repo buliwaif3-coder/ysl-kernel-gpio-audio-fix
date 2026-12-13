@@ -1,0 +1,231 @@
+# YSL Build #34 AW2013 LED behavior — maintainer patch set
+# Apply in order against the matching YSL kernel source tree:
+#   1) git apply --check patches/YSL_AW2013_Charge_LED.patch
+#   2) git apply patches/YSL_AW2013_Charge_LED.patch
+#   3) git apply --check patches/YSL_AW2013_LowBattery_Blink.patch
+#   4) git apply patches/YSL_AW2013_LowBattery_Blink.patch
+# The low-battery patch is layered on top of the charge-indicator patch.
+# Review/build-test against the target kernel before merging.
+
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -18,7 +18,12 @@
+ #include <linux/leds.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/workqueue.h>
+ #include <linux/slab.h>
++#include <linux/string.h>
+ #include <linux/regulator/consumer.h>
+ #include <xiaomi-msm8953/leds_aw2013.h>
++#define AW_REG_TIMESET2_BASE		0x39
+ 
+@@ -62,6 +66,12 @@
+ 	int num_leds;
+ 	int id;
+ 	bool poweron;
++	/* Fields below are used by the first LED entry (the controller). */
++	struct aw2013_led *charge_led;
++	struct notifier_block psy_nb;
++	struct delayed_work charge_work;
++	bool charge_indicator;
++	bool psy_notifier_registered;
+ };
+ 
+ static int aw2013_write(struct aw2013_led *led, u8 reg, u8 val)
+@@ -308,6 +318,65 @@
+ 	schedule_work(&led->brightness_work);
+ }
+ 
++
++/*
++ * YSL charge indicator: light the white AW2013 channel while the battery
++ * is actively charging below 100%; turn it off at full or when unplugged.
++ * This is enabled only by the YSL device-tree node.
++ */
++static void aw2013_charge_work(struct work_struct *work)
++{
++	struct aw2013_led *controller = container_of(to_delayed_work(work),
++						     struct aw2013_led,
++						     charge_work);
++	struct power_supply *battery;
++	union power_supply_propval status, capacity;
++	enum led_brightness brightness;
++	int rc;
++
++	if (!controller->charge_indicator || !controller->charge_led)
++		return;
++
++	battery = power_supply_get_by_name("battery");
++	if (!battery) {
++		schedule_delayed_work(&controller->charge_work,
++				      msecs_to_jiffies(2000));
++		return;
++	}
++
++	rc = power_supply_get_property(battery, POWER_SUPPLY_PROP_STATUS,
++				       &status);
++	if (!rc)
++		rc = power_supply_get_property(battery, POWER_SUPPLY_PROP_CAPACITY,
++					       &capacity);
++	power_supply_put(battery);
++	if (rc) {
++		schedule_delayed_work(&controller->charge_work,
++				      msecs_to_jiffies(2000));
++		return;
++	}
++
++	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
++		      capacity.intval >= 0 && capacity.intval < 100) ?
++		     controller->charge_led->cdev.max_brightness : LED_OFF;
++
++	if (controller->charge_led->cdev.brightness != brightness)
++		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
++}
++
++static int aw2013_psy_changed(struct notifier_block *nb,
++			      unsigned long event, void *data)
++{
++	struct aw2013_led *controller = container_of(nb, struct aw2013_led,
++						     psy_nb);
++
++	if (event == PSY_EVENT_PROP_CHANGED && controller->charge_indicator)
++		schedule_delayed_work(&controller->charge_work,
++				      msecs_to_jiffies(250));
++
++	return NOTIFY_OK;
++}
++
+ static ssize_t aw2013_store_blink(struct device *dev,
+ 			     struct device_attribute *attr,
+ 			     const char *buf, size_t len)
+@@ -586,6 +655,39 @@
+ 		goto free_led_arry;
+ 	}
+ 
++	/* Opt-in from YSL DTS; other MI8953 devices keep stock LED behavior. */
++	if (of_property_read_bool(node, "aw2013,charge-indicator")) {
++		int i;
++
++		for (i = 0; i < num_leds; i++) {
++			if (!strcmp(led_array[i].cdev.name, "white")) {
++				led_array->charge_led = &led_array[i];
++				break;
++			}
++		}
++
++		if (led_array->charge_led) {
++			led_array->charge_indicator = true;
++			INIT_DELAYED_WORK(&led_array->charge_work,
++					  aw2013_charge_work);
++			led_array->psy_nb.notifier_call = aw2013_psy_changed;
++			ret = power_supply_reg_notifier(&led_array->psy_nb);
++			if (!ret) {
++				led_array->psy_notifier_registered = true;
++				schedule_delayed_work(&led_array->charge_work,
++						      msecs_to_jiffies(1500));
++			} else {
++				dev_warn(&client->dev,
++					 "charge LED notifier registration failed: %d\n",
++					 ret);
++				led_array->charge_indicator = false;
++			}
++		} else {
++			dev_warn(&client->dev,
++				 "charge LED requested but white channel is absent\n");
++		}
++	}
++
+ 	i2c_set_clientdata(client, led_array);
+ 
+ 	return 0;
+@@ -602,6 +704,11 @@
+ 	struct aw2013_led *led_array = i2c_get_clientdata(client);
+ 	int i, parsed_leds = led_array->num_leds;
+ 
++	if (led_array->psy_notifier_registered)
++		power_supply_unreg_notifier(&led_array->psy_nb);
++	if (led_array->charge_indicator)
++		cancel_delayed_work_sync(&led_array->charge_work);
++
+ 	for (i = 0; i < parsed_leds; i++) {
+ 		sysfs_remove_group(&led_array[i].cdev.dev->kobj,
+ 				&aw2013_led_attr_group);
+--- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
++++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+@@ -8,3 +8,8 @@
+ &spidev_ir {
+ 	status = "okay";
+ };
++
++&led_aw2013 {
++	status = "okay";
++	aw2013,charge-indicator;
++};
+
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -72,3 +72,4 @@ struct aw2013_led {
+ 	bool charge_indicator;
+ 	bool psy_notifier_registered;
++	bool low_battery_blink_active;
+ };
+@@ -278,4 +278,5 @@
+ 		aw2013_write(led, AW_REG_TIMESET1_BASE + led->id * 3,
+ 			led->pdata->fall_time_ms << 4 |
+ 			led->pdata->off_time_ms);
++		aw2013_write(led, AW_REG_TIMESET2_BASE + led->id * 3, 0x00);
+ 		aw2013_read(led, AW_REG_LED_ENABLE, &val);
+@@ -339,3 +340,2 @@ static void aw2013_charge_work(struct work_struct *work)
+ 	union power_supply_propval status, capacity;
+-	enum led_brightness brightness;
+ 	int rc;
+@@ -367,7 +368,40 @@ static void aw2013_charge_work(struct work_struct *work)
+-	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
+-		      capacity.intval >= 0 && capacity.intval < 100) ?
+-		     controller->charge_led->cdev.max_brightness : LED_OFF;
+-
+-	if (controller->charge_led->cdev.brightness != brightness)
+-		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
++	/*
++	 * Use AW2013 autonomous breathing mode: it continues blinking while
++	 * the application processor is suspended.
++	 * T2/T4 = 1.04s; T1/T3 = minimum 0.13s fade.
++	 */
++	if (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
++	    capacity.intval >= 0 && capacity.intval < 100) {
++		if (controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			aw2013_led_blink_set(controller->charge_led, 0);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = false;
++		}
++		aw2013_set_brightness(&controller->charge_led->cdev,
++				      controller->charge_led->cdev.max_brightness);
++	} else if (capacity.intval >= 0 && capacity.intval <= 20) {
++		if (!controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			controller->charge_led->pdata->rise_time_ms = 0;
++			controller->charge_led->pdata->hold_time_ms = 3;
++			controller->charge_led->pdata->fall_time_ms = 0;
++			controller->charge_led->pdata->off_time_ms = 3;
++			aw2013_led_blink_set(controller->charge_led, 1);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = true;
++		}
++	} else {
++		if (controller->low_battery_blink_active) {
++			mutex_lock(&controller->charge_led->pdata->led->lock);
++			aw2013_led_blink_set(controller->charge_led, 0);
++			mutex_unlock(&controller->charge_led->pdata->led->lock);
++			controller->low_battery_blink_active = false;
++		} else if (controller->charge_led->cdev.brightness != LED_OFF) {
++			aw2013_set_brightness(&controller->charge_led->cdev, LED_OFF);
++		}
++	}
++
++	schedule_delayed_work(&controller->charge_work,
++			      msecs_to_jiffies(2000));
+ }
