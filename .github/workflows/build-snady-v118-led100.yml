@@ -1,3 +1,4 @@
+# Isolated v1.18 rebuild: AW2013 charge LED cutoff only.
 name: Build Snady v1.18 - AW2013 LED off at 100%
 
 on:
