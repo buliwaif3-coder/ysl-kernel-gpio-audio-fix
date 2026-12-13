@@ -1,0 +1,103 @@
+name: Rebuild Snady v1.17 NonKSU with YSL external-speaker fixes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/snady-v117-audio.yml'
+      - 'patches/YSL_4.19_Kaite_active_branch_candidate.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build configuration and audio patch
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout exact Snady v1.17 source
+        uses: actions/checkout@v4
+        with:
+          repository: Priyanshu64875/kernel-ysl4.19
+          ref: b5e9b6d130b2bc2385e51d36ab411585715ed905
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Set swap space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            bc bison flex cpio zip unzip curl wget zstd tar make \
+            build-essential libssl-dev libelf-dev zlib1g-dev liblz4-tool \
+            python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            gcc-arm-linux-gnueabihf binutils dos2unix kmod ccache
+
+      - name: Setup ZyC Clang 12
+        run: |
+          mkdir -p kernel-src/clang-zyc
+          CLANG_URL="$(curl -fsSL https://raw.githubusercontent.com/ZyCromerZ/Clang/main/Clang-12-link.txt)"
+          test -n "$CLANG_URL"
+          curl -fsSL "$CLANG_URL" -o /tmp/zyc-clang.tar.gz
+          tar -xf /tmp/zyc-clang.tar.gz -C kernel-src/clang-zyc
+          rm -f /tmp/zyc-clang.tar.gz
+          test -x kernel-src/clang-zyc/bin/clang
+
+      - name: Apply YSL external-speaker audio fixes only
+        working-directory: kernel-src
+        run: |
+          set -euxo pipefail
+          git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git diff --check
+          grep -Fq 'SND_SOC_DAPM_PGA_E("SPK PA", MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL,' techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
+          grep -Fq 'SND_SOC_DAPM_PGA_E("LINEOUT PA", MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL,' techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
+          grep -Fq 'snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");' techpack/audio-legacy/asoc/msm8952.c
+          grep -Fq 'msm-dai-q6-dev.16384' arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi
+          git diff --stat
+
+      - name: Build Snady v1.17 NonKSU
+        working-directory: kernel-src
+        env:
+          KBUILD_BUILD_USER: YSL-AudioFix
+          KBUILD_BUILD_HOST: GitHub-Actions
+          CLEAN: "1"
+        run: |
+          set -o pipefail
+          chmod +x build_ysl.sh
+          mkdir -p logs
+          bash build_ysl.sh NonKSU 2>&1 | tee logs/build-Snady-v1.17-NonKSU-AudioFix.txt
+          test -s out/arch/arm64/boot/Image.gz-dtb
+          test -n "$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-4.19.325-*.zip' -print -quit)"
+
+      - name: Verify flashable ZIP
+        working-directory: kernel-src
+        run: |
+          ZIP="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-4.19.325-*.zip' -print -quit)"
+          test -n "$ZIP"
+          unzip -tq "$ZIP"
+          sha256sum "$ZIP" | tee SHA256SUMS.txt
+          cp "$ZIP" "$GITHUB_WORKSPACE/Snady-v1.17-NonKSU-YSL-AudioFix.zip"
+          cp SHA256SUMS.txt "$GITHUB_WORKSPACE/Snady-v1.17-AudioFix-SHA256SUMS.txt"
+          cp logs/build-Snady-v1.17-NonKSU-AudioFix.txt "$GITHUB_WORKSPACE/Snady-v1.17-AudioFix-build.log"
+
+      - name: Upload TWRP ZIP, checksum, and build log
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snady-v1.17-NonKSU-YSL-ExternalSpeaker-AudioFix
+          path: |
+            Snady-v1.17-NonKSU-YSL-AudioFix.zip
+            Snady-v1.17-AudioFix-SHA256SUMS.txt
+            Snady-v1.17-AudioFix-build.log
+          if-no-files-found: error
+          retention-days: 30
