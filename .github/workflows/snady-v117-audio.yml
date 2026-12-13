@@ -60,6 +60,11 @@ jobs:
           git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
           git diff --check
+          # Hard stop if the patch reaches GPIO, regulator/power, LED, or pinctrl code.
+          ! git diff --unified=0 | grep -Eiq '^[+-].*(gpio|pinctrl|regulator|vdd|vcc|aw2013|led)'
+          # The intended delta is limited to codec DAPM sequencing, suspend routing,
+          # and audio DAI endpoint declarations.
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = "arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c techpack/audio-legacy/asoc/msm8952.c "
           grep -Fq 'SND_SOC_DAPM_PGA_E("SPK PA", MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL,' techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
           grep -Fq 'SND_SOC_DAPM_PGA_E("LINEOUT PA", MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL,' techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
           grep -Fq 'snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");' techpack/audio-legacy/asoc/msm8952.c
