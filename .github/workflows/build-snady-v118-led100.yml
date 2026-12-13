@@ -1,0 +1,99 @@
+name: Build Snady v1.18 - AW2013 LED off at 100%
+
+on:
+  push:
+    branches: [snady-v118-led100]
+    paths:
+      - ".github/workflows/build-snady-v118-led100.yml"
+      - "patches/Snady_v1.18_AW2013_off_at_100.patch"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+          ref: ${{ github.ref_name }}
+
+      - name: Checkout exact Snady v1.18 source
+        uses: actions/checkout@v4
+        with:
+          repository: Priyanshu64875/kernel-ysl4.19
+          ref: v1.18
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Set swap space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            bc bison flex cpio zip unzip curl wget zstd tar make \
+            build-essential libssl-dev libelf-dev zlib1g-dev liblz4-tool \
+            python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            gcc-arm-linux-gnueabihf binutils dos2unix kmod ccache
+
+      - name: Install ZyC Clang 12
+        run: |
+          mkdir -p kernel-src/clang-zyc
+          CLANG_URL="$(curl -fsSL https://raw.githubusercontent.com/ZyCromerZ/Clang/main/Clang-12-link.txt)"
+          curl -fsSL "$CLANG_URL" -o /tmp/zyc-clang.tar.gz
+          tar -xf /tmp/zyc-clang.tar.gz -C kernel-src/clang-zyc
+          test -x kernel-src/clang-zyc/bin/clang
+
+      - name: Apply only the AW2013 100% charge cutoff
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          git apply ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          git diff --check
+          test "$(git diff --name-only | wc -l)" -eq 1
+          test "$(git diff --name-only)" = "techpack/xiaomi-msm8953/leds/leds-aw2013.c"
+          grep -Fq 'capacity.intval < 100' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'POWER_SUPPLY_STATUS_CHARGING' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+
+      - name: Build NonKSU v1.18 kernel and TWRP ZIP
+        working-directory: kernel-src
+        env:
+          KBUILD_BUILD_USER: "YSL-LED100"
+          KBUILD_BUILD_HOST: "GitHub-Actions"
+        run: |
+          set -o pipefail
+          bash ./build_ysl.sh NonKSU 2>&1 | tee build-v118-led100.log
+          find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-*.zip' -print -quit | grep -q .
+          zipfile="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-*.zip' -print -quit)"
+          unzip -tq "$zipfile"
+          unzip -Z1 "$zipfile" | grep -Eq '^Image.gz-dtb$|^Image.gz$'
+          sha256sum "$zipfile" | tee SHA256SUMS.txt
+
+      - name: Upload TWRP ZIP and build log
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snady-v1.18-AW2013-LED100-NonKSU
+          path: |
+            kernel-src/AnyKernel/Snady-Kernel-v1-NonKSU-ysl-*.zip
+            kernel-src/SHA256SUMS.txt
+            kernel-src/build-v118-led100.log
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish flashable ZIP to this repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          zipfile="$(find kernel-src/AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-*.zip' -print -quit)"
+          gh release create v1.18-aw2013-led100 "$zipfile" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Snady v1.18 - AW2013 LED off at 100%" \
+            --notes "Built from Priyanshu64875/kernel-ysl4.19 tag v1.18. Only techpack/xiaomi-msm8953/leds/leds-aw2013.c was changed: the charging indicator is solid while battery status is CHARGING and capacity is 0-99%, and turns off at 100% / FULL or when unplugged. No DTS, regulator, audio, Bluetooth, speaker, or amplifier-power changes. NonKSU AnyKernel3 ZIP for TWRP."
