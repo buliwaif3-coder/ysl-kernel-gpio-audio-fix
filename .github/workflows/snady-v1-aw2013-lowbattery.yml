@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Priyanshu64875/kernel-ysl4.19
-          ref: b5e9b6d130b2bc2385e51d36ab411585715ed905
+          ref: v1.18
           fetch-depth: 1
           path: kernel-src
 
