@@ -1,0 +1,121 @@
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -18,8 +18,11 @@
+ #include <linux/leds.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
++#include <linux/power_supply.h>
++#include <linux/workqueue.h>
+ #include <linux/slab.h>
+ #include <linux/regulator/consumer.h>
+ #include <xiaomi-msm8953/leds_aw2013.h>
++#include <linux/jiffies.h>
+ 
+ /* register address */
+@@ -62,6 +65,9 @@ struct aw2013_led {
+ 	int num_leds;
+ 	int id;
+ 	bool poweron;
++	struct aw2013_led *charge_led;
++	struct delayed_work charge_work;
++	bool charge_blink_on;
+ };
+ 
+@@ -308,6 +314,62 @@ static void aw2013_set_brightness(struct led_classdev *cdev,
+ 	schedule_work(&led->brightness_work);
+ }
+ 
++/*
++ * YSL AW2013 low-battery indicator.
++ * No DTS, regulator, GPIO, VDD/VCC, or audio-path changes.
++ * Charging: steady white below 100%.
++ * Discharging at <=20%: software blink, 500 ms on / 500 ms off.
++ * Above 20%, full, or unavailable battery state: LED off.
++ */
++static void aw2013_charge_work(struct work_struct *work)
++{
++	struct aw2013_led *controller = container_of(to_delayed_work(work),
++							     struct aw2013_led,
++							     charge_work);
++	struct power_supply *battery;
++	union power_supply_propval status, capacity;
++	enum led_brightness brightness = LED_OFF;
++	bool charging, low_battery;
++	int rc;
++
++	if (!controller->charge_led)
++		return;
++
++	battery = power_supply_get_by_name("battery");
++	if (!battery)
++		goto retry;
++
++	rc = power_supply_get_property(battery, POWER_SUPPLY_PROP_STATUS,
++				       &status);
++	if (!rc)
++		rc = power_supply_get_property(battery, POWER_SUPPLY_PROP_CAPACITY,
++					       &capacity);
++	power_supply_put(battery);
++	if (rc)
++		goto retry;
++
++	charging = status.intval == POWER_SUPPLY_STATUS_CHARGING;
++	low_battery = capacity.intval >= 0 && capacity.intval <= 20;
++
++	if (capacity.intval < 100 && charging) {
++		controller->charge_blink_on = true;
++		brightness = controller->charge_led->cdev.max_brightness;
++	} else if (low_battery && !charging) {
++		controller->charge_blink_on = !controller->charge_blink_on;
++		if (controller->charge_blink_on)
++			brightness = controller->charge_led->cdev.max_brightness;
++	} else {
++		controller->charge_blink_on = false;
++	}
++
++	aw2013_set_brightness(&controller->charge_led->cdev, brightness);
++	schedule_delayed_work(&controller->charge_work,
++			      msecs_to_jiffies(500));
++	return;
++
++retry:
++	controller->charge_blink_on = false;
++	aw2013_set_brightness(&controller->charge_led->cdev, LED_OFF);
++	schedule_delayed_work(&controller->charge_work,
++			      msecs_to_jiffies(2000));
++}
++
+ static ssize_t aw2013_store_blink(struct device *dev,
+ 			     struct device_attribute *attr,
+ 			     const char *buf, size_t len)
+@@ -586,6 +648,20 @@ static int aw2013_led_probe(struct i2c_client *client,
+ 	if (ret) {
+ 		dev_err(&client->dev, "parsed node error\n");
+ 		goto free_led_arry;
+ 	}
++
++	/* AW2013 is already present on YSL; opt in without changing its DTS. */
++	for (ret = 0; ret < num_leds; ret++) {
++		if (!strcmp(led_array[ret].cdev.name, "white")) {
++			led_array->charge_led = &led_array[ret];
++			break;
++		}
++	}
++	if (led_array->charge_led) {
++		INIT_DELAYED_WORK(&led_array->charge_work, aw2013_charge_work);
++		led_array->charge_blink_on = false;
++		schedule_delayed_work(&led_array->charge_work,
++				      msecs_to_jiffies(1500));
++	}
+ 
+ 	i2c_set_clientdata(client, led_array);
+ 
+@@ -602,6 +678,8 @@ static int aw2013_led_remove(struct i2c_client *client)
+ 	struct aw2013_led *led_array = i2c_get_clientdata(client);
+ 	int i, parsed_leds = led_array->num_leds;
+ 
++	if (led_array->charge_led)
++		cancel_delayed_work_sync(&led_array->charge_work);
+ 	for (i = 0; i < parsed_leds; i++) {
+ 		sysfs_remove_group(&led_array[i].cdev.dev->kobj,
+ 				&aw2013_led_attr_group);
