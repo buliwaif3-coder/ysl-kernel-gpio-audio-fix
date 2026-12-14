@@ -1,18 +1,19 @@
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -18,8 +18,11 @@
+@@ -18,8 +18,12 @@
  #include <linux/leds.h>
  #include <linux/module.h>
  #include <linux/mutex.h>
 +#include <linux/power_supply.h>
 +#include <linux/workqueue.h>
  #include <linux/slab.h>
++#include <linux/string.h>
  #include <linux/regulator/consumer.h>
  #include <xiaomi-msm8953/leds_aw2013.h>
 +#include <linux/jiffies.h>
  
  /* register address */
-@@ -62,6 +65,9 @@ struct aw2013_led {
+@@ -62,6 +66,9 @@ struct aw2013_led {
  	int num_leds;
  	int id;
  	bool poweron;
@@ -21,7 +22,7 @@
 +	bool charge_blink_on;
  };
  
-@@ -308,6 +314,62 @@ static void aw2013_set_brightness(struct led_classdev *cdev,
+@@ -308,6 +315,62 @@ static void aw2013_set_brightness(struct led_classdev *cdev,
  	schedule_work(&led->brightness_work);
  }
  
@@ -88,7 +89,7 @@
  static ssize_t aw2013_store_blink(struct device *dev,
  			     struct device_attribute *attr,
  			     const char *buf, size_t len)
-@@ -586,6 +648,20 @@ static int aw2013_led_probe(struct i2c_client *client,
+@@ -586,6 +649,20 @@ static int aw2013_led_probe(struct i2c_client *client,
  	if (ret) {
  		dev_err(&client->dev, "parsed node error\n");
  		goto free_led_arry;
@@ -110,7 +111,7 @@
  
  	i2c_set_clientdata(client, led_array);
  
-@@ -602,6 +678,8 @@ static int aw2013_led_remove(struct i2c_client *client)
+@@ -602,6 +679,8 @@ static int aw2013_led_remove(struct i2c_client *client)
  	struct aw2013_led *led_array = i2c_get_clientdata(client);
  	int i, parsed_leds = led_array->num_leds;
  
