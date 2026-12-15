@@ -1,3 +1,4 @@
+# Rebased charger patch verification
 name: Build Asterarium YSL fast-charge + audio/Bluetooth kernel
 
 on:
