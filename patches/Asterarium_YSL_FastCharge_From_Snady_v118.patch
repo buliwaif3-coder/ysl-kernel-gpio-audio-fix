@@ -74,7 +74,7 @@
  	INIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);
 +	INIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);
  	init_completion(&chip->src_det_lowered);
-@@ -8132,6 +8158,8 @@ static int smbchg_probe(struct platform_device *pdev)
+@@ -8132,5 +8158,7 @@ static int smbchg_probe(struct platform_device *pdev)
  	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)
