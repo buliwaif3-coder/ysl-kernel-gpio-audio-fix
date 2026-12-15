@@ -27,10 +27,16 @@
 +	struct delayed_work		sdp_float_work;
  	struct dentry			*debug_root;
  	struct smbchg_version_tables	tables;
-@@ -4551,6 +4552,30 @@ static bool is_usbin_uv(struct smbchg_chip *chip)
- 	return reg &= USBIN_UV_BIT;
- }
- 
+@@ -4483,3 +4483,4 @@ static void handle_usb_removal(struct smbchg_chip *chip)
+ 	/* cancel/wait for hvdcp pending work if any */
+ 	cancel_delayed_work_sync(&chip->hvdcp_det_work);
++	cancel_delayed_work_sync(&chip->sdp_float_work);
+ 	smbchg_relax(chip, PM_DETECT_HVDCP);
+@@ -4550,3 +4550,27 @@
+ #if IS_ENABLED(CONFIG_MACH_XIAOMI_MIDO)
+ static int rerun_apsd(struct smbchg_chip *chip);
+ #endif
++
 +#define FLOAT_CHARGER_ICL_MA	1800
 +#define SDP_FLOAT_DELAY_MS	5000
 +static void smbchg_sdp_float_work(struct work_struct *work)
@@ -54,16 +60,7 @@
 +	if (rc < 0)
 +		dev_err(chip->dev, "YSL: failed to apply floating-charger ICL rc=%d\n", rc);
 +}
-+
- #if IS_ENABLED(CONFIG_MACH_XIAOMI_MIDO)
- static int rerun_apsd(struct smbchg_chip *chip);
- #endif
-@@ -4501,3 +4523,4 @@ static void handle_usb_removal(struct smbchg_chip *chip)
- 	/* cancel/wait for hvdcp pending work if any */
- 	cancel_delayed_work_sync(&chip->hvdcp_det_work);
-+	cancel_delayed_work_sync(&chip->sdp_float_work);
- 	smbchg_relax(chip, PM_DETECT_HVDCP);
-@@ -4590,3 +4613,8 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
+@@ -4559,3 +4584,8 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
  	if (chip->typec_psy)
  		update_typec_status(chip);
  	smbchg_change_usb_supply_type(chip, usb_supply_type);
@@ -72,12 +69,12 @@
 +	    usb_supply_type == POWER_SUPPLY_TYPE_USB)
 +		schedule_delayed_work(&chip->sdp_float_work, msecs_to_jiffies(SDP_FLOAT_DELAY_MS));
 +#endif
-@@ -8094,3 +8121,4 @@ static int smbchg_probe(struct platform_device *pdev)
+@@ -8085,3 +8110,4 @@ static int smbchg_probe(struct platform_device *pdev)
  	INIT_DELAYED_WORK(&chip->vfloat_adjust_work, smbchg_vfloat_adjust_work);
  	INIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);
 +	INIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);
  	init_completion(&chip->src_det_lowered);
-@@ -8141,5 +8169,7 @@ static int smbchg_probe(struct platform_device *pdev)
+@@ -8132,6 +8158,8 @@ static int smbchg_probe(struct platform_device *pdev)
  	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)
