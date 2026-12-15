@@ -1,0 +1,15 @@
+--- a/drivers/power/supply/qcom/qpnp-smbcharger.c
++++ b/drivers/power/supply/qcom/qpnp-smbcharger.c
+@@ -8138,10 +8138,15 @@
+ 	 */
+-	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||
+-	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||
+-	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)
++	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL)
++		smbchg_default_dcp_icl_ma = 2000;
++
++	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||
++	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||
++	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)
+ 		chip->hvdcp_not_supported = true;
+ #endif
