@@ -1,4 +1,4 @@
-name: Build Asterarium YSL audio-only kernel
+name: Build Asterarium YSL fast-charge + audio/Bluetooth kernel
 
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/build-asterarium-audio.yml'
       - 'patches/Asterarium_Audio_Only_From_Snady_v118.patch'
+      - 'patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch'
       - 'running-4.19.config'
       - 'YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip'
 
@@ -36,17 +37,20 @@ jobs:
           fetch-depth: 1
           path: kernel-src
 
-      - name: Verify source and apply audio/Bluetooth-only patch
+      - name: Verify source and apply fast-charge plus audio/Bluetooth patches
         working-directory: kernel-src
         run: |
           echo "Asterarium source commit: $(git rev-parse HEAD)"
           git apply --check ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
           git apply ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
+          git apply --check ../build-config/patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch
+          git apply ../build-config/patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch
           git diff --check
           git diff --name-only | sort > /tmp/changed-files.txt
           cat /tmp/changed-files.txt
           diff -u <(printf '%s\n' \
             arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi \
+            drivers/power/supply/qcom/qpnp-smbcharger.c \
             techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c \
             techpack/audio-legacy/asoc/msm8952.c | sort) /tmp/changed-files.txt
           if git diff --name-only | grep -Ei 'led|aw2013|camera|gpio|dts/.*/ysl/'; then
@@ -106,7 +110,7 @@ jobs:
           cp out/arch/arm64/boot/Image.gz-dtb ../build-config/build-output/
           cp out/System.map ../build-config/build-output/
           cp out/.config ../build-config/build-output/kernel.config
-          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nLED changes: none\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
+          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DCP ICL 2000 mA)\nLED changes: none\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
           sha256sum ../build-config/build-output/Image.gz-dtb
 
       - name: Package and verify TWRP AnyKernel ZIP
@@ -126,7 +130,7 @@ jobs:
             -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL audio-only build./' \
             -e 's/This is a packaging template, not a flashable build./Asterarium YSL audio-only Recovery ZIP./' \
             "$TEMPLATE/anykernel.sh"
-          OUT=YSL-Asterarium-Audio-Bluetooth-TWRP.zip
+          OUT=YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP.zip
           (cd "$TEMPLATE" && zip -0 -qr "../$OUT" . -x 'BUILD_REQUIRED.txt')
           unzip -tq "$OUT"
           unzip -p "$OUT" Image.gz-dtb | cmp - build-output/Image.gz-dtb
@@ -137,9 +141,9 @@ jobs:
       - name: Upload flashable ZIP and build metadata
         uses: actions/upload-artifact@v4
         with:
-          name: YSL-Asterarium-Audio-Bluetooth-TWRP
+          name: YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP
           path: |
-            build-config/YSL-Asterarium-Audio-Bluetooth-TWRP.zip
+            build-config/YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP.zip
             build-config/SHA256SUMS.txt
             build-config/build-output/BUILD_INFO.txt
             build-config/kernelrelease.txt
