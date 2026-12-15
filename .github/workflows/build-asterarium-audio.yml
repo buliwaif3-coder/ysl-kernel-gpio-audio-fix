@@ -71,8 +71,8 @@ jobs:
               '\tstruct delayed_work\t\tparallel_en_work;\n',
               '\tstruct delayed_work\t\tparallel_en_work;\n\tstruct delayed_work\t\tsdp_float_work;\n')
           replace_once(charger,
-              '\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n',
-              '\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n\tcancel_delayed_work_sync(&chip->sdp_float_work);\n')
+              '\t/* cancel/wait for hvdcp pending work if any */\n\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n',
+              '\t/* cancel/wait for hvdcp pending work if any */\n\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n\tcancel_delayed_work_sync(&chip->sdp_float_work);\n')
           anchor = '#define HVDCP_NOTIFY_MS\t\t2500\n'
           work = """#define FLOAT_CHARGER_ICL_MA 1800
           #define SDP_FLOAT_DELAY_MS 5000
