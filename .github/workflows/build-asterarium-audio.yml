@@ -48,30 +48,30 @@ jobs:
           git diff --check
           git diff --name-only | sort > /tmp/changed-files.txt
           cat /tmp/changed-files.txt
-          diff -u <(printf '%s\n' \
-            arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi \
-            drivers/power/supply/qcom/qpnp-smbcharger.c \
-            techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c \
+          diff -u <(printf '%s\n' \\
+            arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi \\
+            arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi \\
+            drivers/power/supply/qcom/qpnp-smbcharger.c \\
+            techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c \\
             techpack/audio-legacy/asoc/msm8952.c | sort) /tmp/changed-files.txt
-          if git diff --name-only | grep -Ei 'led|aw2013|camera|gpio|dts/.*/ysl/'; then
-            echo "Unexpected LED/camera/hardware path modification detected"
+          if git diff --name-only | grep -Ei 'led|aw2013|camera|gpio'; then
+            echo "Unexpected LED/camera/GPIO modification detected"
             exit 1
           fi
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
-            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
-            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
+          sudo apt-get install -y --no-install-recommends \\
+            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \\
+            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \\
+            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \\
+            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \\
             git curl ca-certificates
 
       - name: Configure Asterarium for YSL
         working-directory: kernel-src
         run: |
-          # LLVM=1 expects the canonical ld.lld name; Ubuntu installs ld.lld-13.
           LLD13="$(command -v ld.lld-13)"
           test -x "$LLD13"
           sudo ln -sf "$LLD13" /usr/local/bin/ld.lld
@@ -80,10 +80,9 @@ jobs:
           test -s ../build-config/running-4.19.config
           mkdir -p out
           cp ../build-config/running-4.19.config out/.config
-          # Keep KERNELRELEASE below Linux's 64-character UTS_RELEASE limit.
           scripts/config --file out/.config --disable LOCALVERSION_AUTO
           scripts/config --file out/.config --set-str LOCALVERSION ""
-          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \\
             CC=clang-13 LD=ld.lld olddefconfig
           for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL; do
             grep -qx "${sym}=y" out/.config || { echo "Missing required YSL config: ${sym}=y"; exit 1; }
@@ -110,7 +109,7 @@ jobs:
           cp out/arch/arm64/boot/Image.gz-dtb ../build-config/build-output/
           cp out/System.map ../build-config/build-output/
           cp out/.config ../build-config/build-output/kernel.config
-          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DCP ICL 2000 mA)\nLED changes: none\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
+          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DPDM legacy detection, DCP ICL 2000 mA, thermal table)\nLED changes: none\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
           sha256sum ../build-config/build-output/Image.gz-dtb
 
       - name: Package and verify TWRP AnyKernel ZIP
@@ -126,9 +125,9 @@ jobs:
           grep -Fq 'do.modules=0' "$TEMPLATE/anykernel.sh"
           cp build-output/Image.gz-dtb "$TEMPLATE/Image.gz-dtb"
           cp build-output/BUILD_INFO.txt "$TEMPLATE/ASTERARIUM_BUILD_INFO.txt"
-          sed -i \
-            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL build./' \
-            -e 's/This is a packaging template, not a flashable build./Asterarium YSL Recovery ZIP./' \
+          sed -i \\
+            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL build./' \\
+            -e 's/This is a packaging template, not a flashable build./Asterarium YSL Recovery ZIP./' \\
             "$TEMPLATE/anykernel.sh"
           OUT=YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP.zip
           (cd "$TEMPLATE" && zip -0 -qr "../$OUT" . -x 'BUILD_REQUIRED.txt')
