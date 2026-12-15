@@ -151,11 +151,11 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \\
-            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \\
-            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \\
-            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \\
-            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \\
+          sudo apt-get install -y --no-install-recommends \
+            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
+            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
+            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
             git curl ca-certificates
 
       - name: Configure Asterarium for YSL
@@ -171,7 +171,7 @@ jobs:
           cp ../build-config/running-4.19.config out/.config
           scripts/config --file out/.config --disable LOCALVERSION_AUTO
           scripts/config --file out/.config --set-str LOCALVERSION ""
-          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \\
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             CC=clang-13 LD=ld.lld olddefconfig
           for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL; do
             grep -qx "${sym}=y" out/.config || { echo "Missing required YSL config: ${sym}=y"; exit 1; }
@@ -214,9 +214,9 @@ jobs:
           grep -Fq 'do.modules=0' "$TEMPLATE/anykernel.sh"
           cp build-output/Image.gz-dtb "$TEMPLATE/Image.gz-dtb"
           cp build-output/BUILD_INFO.txt "$TEMPLATE/ASTERARIUM_BUILD_INFO.txt"
-          sed -i \\
-            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL build./' \\
-            -e 's/This is a packaging template, not a flashable build./Asterarium YSL Recovery ZIP./' \\
+          sed -i \
+            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL build./' \
+            -e 's/This is a packaging template, not a flashable build./Asterarium YSL Recovery ZIP./' \
             "$TEMPLATE/anykernel.sh"
           OUT=YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP.zip
           (cd "$TEMPLATE" && zip -0 -qr "../$OUT" . -x 'BUILD_REQUIRED.txt')
