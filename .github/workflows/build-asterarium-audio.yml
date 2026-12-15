@@ -76,12 +76,15 @@ jobs:
           test -s ../build-config/running-4.19.config
           mkdir -p out
           cp ../build-config/running-4.19.config out/.config
+          # Keep KERNELRELEASE below Linux's 64-character UTS_RELEASE limit.
+          scripts/config --file out/.config --disable LOCALVERSION_AUTO
+          scripts/config --file out/.config --set-str LOCALVERSION ""
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
             CC=clang-13 LD=ld.lld olddefconfig
           for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL; do
             grep -qx "${sym}=y" out/.config || { echo "Missing required YSL config: ${sym}=y"; exit 1; }
           done
-          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld LOCALVERSION=-asterarium-ysl-audio kernelrelease)" | tee ../build-config/kernelrelease.txt
+          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld LOCALVERSION=-ysla kernelrelease)" | tee ../build-config/kernelrelease.txt
 
       - name: Compile kernel and modules
         working-directory: kernel-src
@@ -90,7 +93,7 @@ jobs:
           export CC=clang-13 LD=ld.lld AR=llvm-ar-13 NM=llvm-nm-13
           export OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13
           export STRIP=llvm-strip-13 HOSTCC=clang-13 HOSTCXX=clang++-13
-          export LOCALVERSION=-asterarium-ysl-audio
+          export LOCALVERSION=-ysla
           make O=out -j2 Image.gz-dtb
           make O=out -j2 modules
           test -s out/arch/arm64/boot/Image.gz-dtb
