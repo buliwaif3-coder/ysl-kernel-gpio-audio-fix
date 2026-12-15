@@ -148,3 +148,5 @@ jobs:
             build-config/kernelrelease.txt
           if-no-files-found: error
           retention-days: 14
+
+# Re-run after fixing fast-charge patch EOF formatting.
