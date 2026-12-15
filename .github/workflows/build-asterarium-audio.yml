@@ -9,6 +9,7 @@ on:
       - '.github/workflows/build-asterarium-audio.yml'
       - 'patches/Asterarium_Audio_Only_From_Snady_v118.patch'
       - 'patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch'
+      - 'patches/Snady_v1.18_AW2013_off_at_100.patch'
       - 'running-4.19.config'
       - 'YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip'
 
@@ -44,6 +45,9 @@ jobs:
           echo "Asterarium source commit: $(git rev-parse HEAD)"
           git apply --check ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
           git apply ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
+          git apply --check ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          git apply ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          echo "Applied Snady v1.18 AW2013 off-at-100% LED behavior."
           python3 - <<'PY'
           from pathlib import Path
 
@@ -139,12 +143,13 @@ jobs:
           printf '%s\n' \
             'arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi' \
             'arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi' \
-            'drivers/power/supply/qcom/qpnp-smbcharger.c' \
+            'drivers/power/supply/qcom/qpnp-smbcharger.c' \\
+            'techpack/xiaomi-msm8953/leds/leds-aw2013.c' \
             'techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c' \
             'techpack/audio-legacy/asoc/msm8952.c' | sort > /tmp/expected-files.txt
           diff -u /tmp/expected-files.txt /tmp/changed-files.txt
-          if git diff --name-only | grep -Ei 'led|aw2013|camera|gpio'; then
-            echo "Unexpected LED/camera/GPIO modification detected"
+          if git diff --name-only | grep -Ei 'camera|gpio'; then
+            echo "Unexpected camera/GPIO modification detected"
             exit 1
           fi
 
@@ -198,7 +203,7 @@ jobs:
           cp out/arch/arm64/boot/Image.gz-dtb ../build-config/build-output/
           cp out/System.map ../build-config/build-output/
           cp out/.config ../build-config/build-output/kernel.config
-          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DPDM legacy detection, DCP ICL 2000 mA, thermal table)\nLED changes: none\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
+          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DPDM legacy detection, DCP ICL 2000 mA, thermal table)\nLED changes: Snady v1.18 AW2013 solid charging below 100%, OFF at 100%/FULL/unplugged; no blinking\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
           sha256sum ../build-config/build-output/Image.gz-dtb
 
       - name: Package and verify TWRP AnyKernel ZIP
