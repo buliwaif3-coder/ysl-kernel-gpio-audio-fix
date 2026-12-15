@@ -1,11 +1,11 @@
-name: Build Snady v1 NonKSU YSL AW2013 Low-Battery LED
+name: Build Snady v1 OC-NoKSU YSL with solid AW2013 charge LED
 
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/snady-v1-aw2013-lowbattery.yml'
-      - 'patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch'
+      - 'patches/Snady_v1.18_AW2013_off_at_100.patch'
   workflow_dispatch:
 
 permissions:
@@ -53,20 +53,20 @@ jobs:
           rm -f /tmp/zyc-clang.tar.gz
           test -x kernel-src/clang-zyc/bin/clang
 
-      - name: Apply software-only AW2013 low-battery logic
+      - name: Apply solid charge LED logic from v1.18
         working-directory: kernel-src
         run: |
           set -euxo pipefail
-          git apply --check ../build-config/patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch
-          git apply ../build-config/patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch
+          git apply --check ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          git apply ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
           git diff --check
           test "$(git diff --name-only)" = "techpack/xiaomi-msm8953/leds/leds-aw2013.c"
           ! git diff --unified=0 | grep -Eiq '^[+-].*(regulator|vdd|vcc|gpio|pinctrl|audio|sound|\.dts)'
-          grep -Fq 'POWER_SUPPLY_STATUS_DISCHARGING' techpack/xiaomi-msm8953/leds/leds-aw2013.c
-          grep -Fq 'msecs_to_jiffies(500)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'POWER_SUPPLY_PROP_CAPACITY' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          ! grep -Eq 'msecs_to_jiffies|delayed_work|blink_requested.*20' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           grep -Fq 'POWER_SUPPLY_STATUS_CHARGING' techpack/xiaomi-msm8953/leds/leds-aw2013.c
 
-      - name: Build Snady v1 NonKSU
+      - name: Build Snady v1 OC-NoKSU
         working-directory: kernel-src
         env:
           KBUILD_BUILD_USER: YSL-AW2013
@@ -75,27 +75,27 @@ jobs:
           set -o pipefail
           chmod +x build_ysl.sh
           mkdir -p logs
-          bash build_ysl.sh NonKSU 2>&1 | tee logs/build-Snady-v1-NonKSU-AW2013.txt
+          bash build_ysl.sh OC-NoKSU 2>&1 | tee logs/build-Snady-v1-OC-NoKSU-AW2013.txt
           test -s out/arch/arm64/boot/Image.gz-dtb
-          ZIP="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-4.19.325-*.zip' -print -quit)"
+          ZIP="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-OC-NoKSU-ysl-4.19.325-*.zip' -print -quit)"
           test -n "$ZIP"
 
       - name: Verify TWRP ZIP
         working-directory: kernel-src
         run: |
-          ZIP="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-4.19.325-*.zip' -print -quit)"
+          ZIP="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-OC-NoKSU-ysl-4.19.325-*.zip' -print -quit)"
           unzip -tq "$ZIP"
           sha256sum "$ZIP" | tee SHA256SUMS.txt
-          cp "$ZIP" "$GITHUB_WORKSPACE/Snady-v1-NonKSU-YSL-AW2013-LowBattery.zip"
+          cp "$ZIP" "$GITHUB_WORKSPACE/Snady-v1-OC-NoKSU-YSL-AW2013-Solid.zip"
           cp SHA256SUMS.txt "$GITHUB_WORKSPACE/Snady-v1-AW2013-SHA256SUMS.txt"
-          cp logs/build-Snady-v1-NonKSU-AW2013.txt "$GITHUB_WORKSPACE/Snady-v1-AW2013-build.log"
+          cp logs/build-Snady-v1-OC-NoKSU-AW2013.txt "$GITHUB_WORKSPACE/Snady-v1-AW2013-build.log"
 
       - name: Upload TWRP ZIP, checksum, and build log
         uses: actions/upload-artifact@v4
         with:
-          name: Snady-v1-NonKSU-YSL-AW2013-LowBattery
+          name: Snady-v1-OC-NoKSU-YSL-AW2013-Solid
           path: |
-            Snady-v1-NonKSU-YSL-AW2013-LowBattery.zip
+            Snady-v1-OC-NoKSU-YSL-AW2013-Solid.zip
             Snady-v1-AW2013-SHA256SUMS.txt
             Snady-v1-AW2013-build.log
           if-no-files-found: error
