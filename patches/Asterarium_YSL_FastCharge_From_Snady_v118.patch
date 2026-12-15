@@ -21,7 +21,63 @@
  };
 --- a/drivers/power/supply/qcom/qpnp-smbcharger.c
 +++ b/drivers/power/supply/qcom/qpnp-smbcharger.c
-@@ -8141,5 +8141,7 @@
+@@ -161,6 +161,7 @@ struct smbchg_chip {
+ 	struct parallel_usb_cfg		parallel;
+ 	struct delayed_work		parallel_en_work;
++	struct delayed_work		sdp_float_work;
+ 	struct dentry			*debug_root;
+ 	struct smbchg_version_tables	tables;
+@@ -4551,6 +4552,27 @@ static bool is_usbin_uv(struct smbchg_chip *chip)
+ 	return reg &= USBIN_UV_BIT;
+ }
+ 
++#define FLOAT_CHARGER_ICL_MA	1800
++#define SDP_FLOAT_DELAY_MS	5000
++static void smbchg_sdp_float_work(struct work_struct *work)
++{
++	struct smbchg_chip *chip = container_of(to_delayed_work(work),
++				struct smbchg_chip, sdp_float_work);
++	int rc;
++
++	/* Only promote a still-present YSL SDP after the non-enumeration timeout. */
++	if (!chip->usb_present ||
++	    chip->usb_supply_type != POWER_SUPPLY_TYPE_USB ||
++	    xiaomi_msm8953_mach_get() != XIAOMI_MSM8953_MACH_YSL)
++		return;
++
++	dev_info(chip->dev, "YSL: SDP remained unenumerated; applying 1800mA DCP fallback\n");
++	rc = smbchg_change_usb_supply_type(chip, POWER_SUPPLY_TYPE_USB_DCP);
++	if (rc < 0)
++		return;
++	rc = vote(chip->usb_icl_votable, PSY_ICL_VOTER, true,
++			FLOAT_CHARGER_ICL_MA);
++	if (rc < 0)
++		dev_err(chip->dev, "YSL: failed to apply floating-charger ICL rc=%d\n", rc);
++}
++
+ #if IS_ENABLED(CONFIG_MACH_XIAOMI_MIDO)
+ static int rerun_apsd(struct smbchg_chip *chip);
+ #endif
+@@ -4501,6 +4523,7 @@ static void handle_usb_removal(struct smbchg_chip *chip)
+ 	/* cancel/wait for hvdcp pending work if any */
+ 	cancel_delayed_work_sync(&chip->hvdcp_det_work);
++	cancel_delayed_work_sync(&chip->sdp_float_work);
+ 	smbchg_relax(chip, PM_DETECT_HVDCP);
+@@ -4590,6 +4613,10 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
+ 	if (chip->typec_psy)
+ 		update_typec_status(chip);
+ 	smbchg_change_usb_supply_type(chip, usb_supply_type);
++#if IS_ENABLED(CONFIG_MACH_XIAOMI_YSL)
++	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL &&
++	    usb_supply_type == POWER_SUPPLY_TYPE_USB)
++		schedule_delayed_work(&chip->sdp_float_work, msecs_to_jiffies(SDP_FLOAT_DELAY_MS));
++#endif
+@@ -8094,6 +8121,7 @@ static int smbchg_probe(struct platform_device *pdev)
+ 	INIT_DELAYED_WORK(&chip->vfloat_adjust_work, smbchg_vfloat_adjust_work);
+ 	INIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);
++	INIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);
+ 	init_completion(&chip->src_det_lowered);
+@@ -8141,5 +8169,7 @@ static int smbchg_probe(struct platform_device *pdev)
  	if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||
  	    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)
