@@ -66,21 +66,27 @@ jobs:
       - name: Configure Asterarium for YSL
         working-directory: kernel-src
         run: |
+          # LLVM=1 expects the canonical ld.lld name; Ubuntu installs ld.lld-13.
+          LLD13="$(command -v ld.lld-13)"
+          test -x "$LLD13"
+          sudo ln -sf "$LLD13" /usr/local/bin/ld.lld
+          command -v ld.lld
+          ld.lld --version
           test -s ../build-config/running-4.19.config
           mkdir -p out
           cp ../build-config/running-4.19.config out/.config
           make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
-            CC=clang-13 LD=ld.lld-13 olddefconfig
+            CC=clang-13 LD=ld.lld olddefconfig
           for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL; do
             grep -qx "${sym}=y" out/.config || { echo "Missing required YSL config: ${sym}=y"; exit 1; }
           done
-          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld-13 LOCALVERSION=-asterarium-ysl-audio kernelrelease)" | tee ../build-config/kernelrelease.txt
+          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld LOCALVERSION=-asterarium-ysl-audio kernelrelease)" | tee ../build-config/kernelrelease.txt
 
       - name: Compile kernel and modules
         working-directory: kernel-src
         run: |
           export ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu-
-          export CC=clang-13 LD=ld.lld-13 AR=llvm-ar-13 NM=llvm-nm-13
+          export CC=clang-13 LD=ld.lld AR=llvm-ar-13 NM=llvm-nm-13
           export OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13
           export STRIP=llvm-strip-13 HOSTCC=clang-13 HOSTCXX=clang++-13
           export LOCALVERSION=-asterarium-ysl-audio
