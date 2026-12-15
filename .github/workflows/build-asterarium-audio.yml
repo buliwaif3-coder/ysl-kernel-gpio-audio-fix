@@ -44,8 +44,81 @@ jobs:
           echo "Asterarium source commit: $(git rev-parse HEAD)"
           git apply --check ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
           git apply ../build-config/patches/Asterarium_Audio_Only_From_Snady_v118.patch
-          git apply --check ../build-config/patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch
-          git apply ../build-config/patches/Asterarium_YSL_FastCharge_From_Snady_v118.patch
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              data = p.read_text()
+              count = data.count(old)
+              if count != 1:
+                  raise SystemExit(f"{path}: expected one anchor, found {count}: {old!r}")
+              p.write_text(data.replace(old, new, 1))
+
+          battery = "arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi"
+          replace_once(battery,
+              '\tqcom,charge-unknown-battery;\n\tqcom,override-usb-current;',
+              '\tqcom,charge-unknown-battery;\n\tdpdm-supply = <&qusb_phy>;\n\tqcom,override-usb-current;\n\tqcom,force-aicl-rerun;\n\tqcom,fastchg-current-ma = <2000>;')
+          replace_once(battery,
+              '\tqcom,float-voltage-comp = <15>;\n',
+              '\tqcom,float-voltage-comp = <15>;\n\tqcom,thermal-mitigation = <2000 1500 1200 800 500 0>;\n')
+          replace_once(battery,
+              '&usb3 {\n\tcompatible = "qcom,dwc-usb3-msm-legacy";\n',
+              '&usb3 {\n\tcompatible = "qcom,dwc-usb3-msm-legacy";\n\tqcom,micro-usb;\n')
+
+          charger = "drivers/power/supply/qcom/qpnp-smbcharger.c"
+          replace_once(charger,
+              '\tstruct delayed_work\t\tparallel_en_work;\n',
+              '\tstruct delayed_work\t\tparallel_en_work;\n\tstruct delayed_work\t\tsdp_float_work;\n')
+          replace_once(charger,
+              '\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n',
+              '\tcancel_delayed_work_sync(&chip->hvdcp_det_work);\n\tcancel_delayed_work_sync(&chip->sdp_float_work);\n')
+          anchor = '#define HVDCP_NOTIFY_MS\t\t2500\n'
+          work = """#define FLOAT_CHARGER_ICL_MA 1800
+          #define SDP_FLOAT_DELAY_MS 5000
+          static void smbchg_sdp_float_work(struct work_struct *work)
+          {
+          \tstruct smbchg_chip *chip = container_of(to_delayed_work(work),
+          \t\t\t\tstruct smbchg_chip, sdp_float_work);
+          \tint rc;
+
+          \tif (!chip->usb_present ||
+          \t    chip->usb_supply_type != POWER_SUPPLY_TYPE_USB ||
+          \t    xiaomi_msm8953_mach_get() != XIAOMI_MSM8953_MACH_YSL)
+          \t\treturn;
+
+          \tdev_info(chip->dev, "YSL: SDP timeout, applying 1800mA DCP fallback\\n");
+          \trc = smbchg_change_usb_supply_type(chip, POWER_SUPPLY_TYPE_USB_DCP);
+          \tif (rc < 0)
+          \t\treturn;
+          \trc = vote(chip->usb_icl_votable, PSY_ICL_VOTER, true,
+          \t\t\tFLOAT_CHARGER_ICL_MA);
+          \tif (rc < 0)
+          \t\tdev_err(chip->dev, "YSL: floating charger ICL vote failed rc=%d\\n", rc);
+          }
+
+          """
+          replace_once(charger, anchor, work + anchor)
+          replace_once(charger,
+              '\tsmbchg_change_usb_supply_type(chip, usb_supply_type);\n',
+              '\tsmbchg_change_usb_supply_type(chip, usb_supply_type);\n'
+              '#if IS_ENABLED(CONFIG_MACH_XIAOMI_YSL)\n'
+              '\tif (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL &&\n'
+              '\t    usb_supply_type == POWER_SUPPLY_TYPE_USB)\n'
+              '\t\tschedule_delayed_work(&chip->sdp_float_work, msecs_to_jiffies(SDP_FLOAT_DELAY_MS));\n'
+              '#endif\n')
+          replace_once(charger,
+              '\tINIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);\n',
+              '\tINIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);\n'
+              '\tINIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);\n')
+          replace_once(charger,
+              '\t\tchip->hvdcp_not_supported = true;\n',
+              '\t\tchip->hvdcp_not_supported = true;\n'
+              '\tif (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL)\n'
+              '\t\tsmbchg_default_dcp_icl_ma = 2000;\n')
+
+          print("Applied Asterarium YSL fast-charge edits with all anchors verified.")
+          PY
           git diff --check
           git diff --name-only | sort > /tmp/changed-files.txt
           cat /tmp/changed-files.txt
