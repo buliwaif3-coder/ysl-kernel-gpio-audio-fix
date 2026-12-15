@@ -19,8 +19,8 @@
 +	battery = power_supply_get_by_name("battery");
 +	if (!battery) {
  		dev_err(&led_array->client->dev,
--			"Unable to read external power status: %d\\n", supplied);
-+			"Unable to find battery power supply\\n");
+-			"Unable to read external power status: %d\n", supplied);
++			"Unable to find battery power supply\n");
  		return;
  	}
 +	ret = power_supply_get_property(battery, POWER_SUPPLY_PROP_STATUS,
@@ -31,7 +31,7 @@
 +	power_supply_put(battery);
 +	if (ret) {
 +		dev_err(&led_array->client->dev,
-+			"Unable to read battery status/capacity: %d\\n", ret);
++			"Unable to read battery status/capacity: %d\n", ret);
 +		return;
 +	}
 +	supplied = status.intval == POWER_SUPPLY_STATUS_CHARGING &&
