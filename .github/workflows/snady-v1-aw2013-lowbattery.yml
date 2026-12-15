@@ -1,4 +1,5 @@
-name: Build Snady v1 OC-NoKSU YSL with solid AW2013 charge LED
+name: Rebuild Snady v1 OC-NoKSU YSL 0815 with v1.18 AW2013 charge LED
+# Rebuild target: Snady-Kernel-v1-OC-NoKSU-ysl-4.19.325-20261213-0815
 
 on:
   push:
