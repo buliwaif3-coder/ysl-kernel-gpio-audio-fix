@@ -88,7 +88,7 @@ jobs:
           for sym in CONFIG_ARCH_MSM8953 CONFIG_ARCH_SDM450 CONFIG_MACH_XIAOMI_MSM8953 CONFIG_MACH_XIAOMI_YSL; do
             grep -qx "${sym}=y" out/.config || { echo "Missing required YSL config: ${sym}=y"; exit 1; }
           done
-          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld LOCALVERSION=-ysla kernelrelease)" | tee ../build-config/kernelrelease.txt
+          echo "KERNELRELEASE=$(make -s O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- CC=clang-13 LD=ld.lld LOCALVERSION=-asterarium kernelrelease)" | tee ../build-config/kernelrelease.txt
 
       - name: Compile kernel and modules
         working-directory: kernel-src
@@ -97,7 +97,7 @@ jobs:
           export CC=clang-13 LD=ld.lld AR=llvm-ar-13 NM=llvm-nm-13
           export OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13
           export STRIP=llvm-strip-13 HOSTCC=clang-13 HOSTCXX=clang++-13
-          export LOCALVERSION=-ysla
+          export LOCALVERSION=-asterarium
           make O=out -j2 Image.gz-dtb
           make O=out -j2 modules
           test -s out/arch/arm64/boot/Image.gz-dtb
@@ -127,8 +127,8 @@ jobs:
           cp build-output/Image.gz-dtb "$TEMPLATE/Image.gz-dtb"
           cp build-output/BUILD_INFO.txt "$TEMPLATE/ASTERARIUM_BUILD_INFO.txt"
           sed -i \
-            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL audio-only build./' \
-            -e 's/This is a packaging template, not a flashable build./Asterarium YSL audio-only Recovery ZIP./' \
+            -e 's/^# Kernel payload is intentionally omitted.*$/# Kernel payload: Asterarium YSL build./' \
+            -e 's/This is a packaging template, not a flashable build./Asterarium YSL Recovery ZIP./' \
             "$TEMPLATE/anykernel.sh"
           OUT=YSL-Asterarium-FastCharge-Audio-Bluetooth-TWRP.zip
           (cd "$TEMPLATE" && zip -0 -qr "../$OUT" . -x 'BUILD_REQUIRED.txt')
