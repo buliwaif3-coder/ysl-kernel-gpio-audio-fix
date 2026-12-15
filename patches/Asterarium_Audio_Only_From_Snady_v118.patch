@@ -1,0 +1,66 @@
+--- a/techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
++++ b/techpack/audio-legacy/asoc/codecs/sdm660_cdc/msm-analog-cdc.c
+@@ -3394,7 +3394,7 @@
+ 		msm_anlg_cdc_dig_notifier_call(component,
+ 				       DIG_CDC_EVENT_RX3_MUTE_OFF);
+ 		break;
+-	case SND_SOC_DAPM_POST_PMD:
++	case SND_SOC_DAPM_PRE_PMD:
+ #if IS_ENABLED(CONFIG_MACH_XIAOMI_YSL)
+ 		if (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL) {
+ 			cancel_delayed_work_sync(&pdata->pa_gpio_work);
+@@ -3533,13 +3533,13 @@
+ 		msm_anlg_cdc_hph_pa_event, SND_SOC_DAPM_PRE_PMU |
+ 		SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD |
+ 		SND_SOC_DAPM_POST_PMD),
+-	SND_SOC_DAPM_PGA_E("SPK PA", SND_SOC_NOPM,
+-			0, 0, NULL, 0, msm_anlg_cdc_codec_enable_spk_pa,
++	SND_SOC_DAPM_PGA_E("SPK PA", MSM89XX_PMIC_ANALOG_SPKR_DRV_CTL,
++			7, 0, NULL, 0, msm_anlg_cdc_codec_enable_spk_pa,
+ 			SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
+ 			SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMD),
+ 	SND_SOC_DAPM_PGA_E("LINEOUT PA", MSM89XX_PMIC_ANALOG_RX_LO_EN_CTL,
+-			5, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
+-			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_POST_PMD),
++			6, 0, NULL, 0, msm_anlg_cdc_codec_enable_lo_pa,
++			SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
+ 
+ 	SND_SOC_DAPM_MUX("EAR_S", SND_SOC_NOPM, 0, 0, ear_pa_mux),
+ 	SND_SOC_DAPM_MUX("SPK", SND_SOC_NOPM, 0, 0, spkr_mux),
+--- a/techpack/audio-legacy/asoc/msm8952.c
++++ b/techpack/audio-legacy/asoc/msm8952.c
+@@ -1762,7 +1762,10 @@
+ 	snd_soc_dapm_ignore_suspend(dapm, "EAR");
+ 	snd_soc_dapm_ignore_suspend(dapm, "HEADPHONE");
+ 	snd_soc_dapm_ignore_suspend(dapm, "SPK_OUT");
++	/* These DAPM widgets belong to the analog codec, not dig_cdc. */
++	snd_soc_dapm_ignore_suspend(dapm, "LINEOUT");
++	snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC1");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC2");
+ 	snd_soc_dapm_ignore_suspend(dapm, "AMIC3");
+@@ -1771,10 +1774,8 @@
+ 	dapm = snd_soc_component_get_dapm(dig_cdc);
+ 	snd_soc_dapm_ignore_suspend(dapm, "DMIC1");
+ 	snd_soc_dapm_ignore_suspend(dapm, "DMIC2");
+ 	snd_soc_dapm_ignore_suspend(dapm, "WSA_SPK OUT");
+-	snd_soc_dapm_ignore_suspend(dapm, "LINEOUT");
+-	snd_soc_dapm_ignore_suspend(dapm, "Ext Spk");
+ 
+ 	snd_soc_dapm_sync(dapm);
+ 
+ 	msm_anlg_cdc_spk_ext_pa_cb(enable_spk_ext_pa, ana_cdc);
+--- a/arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi
++++ b/arch/arm64/boot/dts/vendor/qcom/msm8953-audio.dtsi
+@@ -112,7 +112,11 @@
+ 		asoc-cpu-names = "msm-dai-q6-auxpcm.1",
+ 				"msm-dai-q6-mi2s.0", "msm-dai-q6-mi2s.1",
+ 				"msm-dai-q6-mi2s.2", "msm-dai-q6-mi2s.3",
+ 				"msm-dai-q6-mi2s.4", "msm-dai-q6-mi2s.6",
++				"msm-dai-q6-dev.16384", "msm-dai-q6-dev.16385",
++				"msm-dai-q6-dev.16386", "msm-dai-q6-dev.16387",
++				"msm-dai-q6-dev.16390", "msm-dai-q6-dev.16391",
++				"msm-dai-q6-dev.16392", "msm-dai-q6-dev.16393",
+ 				"msm-dai-q6-dev.12288", "msm-dai-q6-dev.12289",
+ 				"msm-dai-q6-dev.12292", "msm-dai-q6-dev.12293",
+ 				"msm-dai-q6-dev.224", "msm-dai-q6-dev.225",
