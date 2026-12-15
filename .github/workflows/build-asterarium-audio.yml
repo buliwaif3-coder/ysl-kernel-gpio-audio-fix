@@ -203,7 +203,7 @@ jobs:
           cp out/arch/arm64/boot/Image.gz-dtb ../build-config/build-output/
           cp out/System.map ../build-config/build-output/
           cp out/.config ../build-config/build-output/kernel.config
-          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DPDM legacy detection, DCP ICL 2000 mA, thermal table)\nLED changes: Snady v1.18 AW2013 charge indicator; solid while charging below 100%, OFF at 100%/FULL/unplugged; no blink and no DTS/regulator/GPIO changes\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
+          printf 'Kernel release: %s\nSource: imren0x/msm-4.19\nSource ref: mi8953/cip137\nSource commit: %s\nAudio patch: Asterarium_Audio_Only_From_Snady_v118.patch\nFast-charge patch: Asterarium_YSL_FastCharge_From_Snady_v118.patch (YSL DPDM legacy detection, DCP ICL 2000 mA, thermal table)\nLED changes: Snady v1.18 AW2013 charge indicator; solid while charging below 100%%, OFF at 100%%/FULL/unplugged; no blink and no DTS/regulator/GPIO changes\nCamera changes: none\n' "$KREL" "$(git rev-parse HEAD)" > ../build-config/build-output/BUILD_INFO.txt
           sha256sum ../build-config/build-output/Image.gz-dtb
 
       - name: Package and verify TWRP AnyKernel ZIP
