@@ -1,0 +1,40 @@
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -397,14 +397,33 @@ static void aw2013_charger_work(struct work_struct *work)
+ 	struct aw2013_led *led_array = container_of(work, struct aw2013_led,
+ 						    charger_work);
+ 	struct aw2013_led *charger_led = NULL;
++	struct power_supply *battery;
++	union power_supply_propval status, capacity;
+ 	enum led_brightness brightness;
+-	int i, supplied;
++	int i, supplied, ret;
+ 
+-	supplied = power_supply_is_system_supplied();
+-	if (supplied < 0) {
++	/*
++	 * Solid charge LED only while actively charging below 100%.
++	 * Turn it off at FULL/100% and whenever external power is removed.
++	 */
++	battery = power_supply_get_by_name("battery");
++	if (!battery) {
+ 		dev_err(&led_array->client->dev,
+-			"Unable to read external power status: %d\\n", supplied);
++			"Unable to find battery power supply\\n");
+ 		return;
+ 	}
++	ret = power_supply_get_property(battery, POWER_SUPPLY_PROP_STATUS,
++					&status);
++	if (!ret)
++		ret = power_supply_get_property(battery, POWER_SUPPLY_PROP_CAPACITY,
++						&capacity);
++	power_supply_put(battery);
++	if (ret) {
++		dev_err(&led_array->client->dev,
++			"Unable to read battery status/capacity: %d\\n", ret);
++		return;
++	}
++	supplied = status.intval == POWER_SUPPLY_STATUS_CHARGING &&
++		   capacity.intval >= 0 && capacity.intval < 100;
+ 
+ 	mutex_lock(&led_array->lock);
