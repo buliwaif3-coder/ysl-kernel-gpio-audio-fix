@@ -1,3 +1,24 @@
+--- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi
++++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi
+@@ -17,12 +17,17 @@
+ 	qcom,charge-unknown-battery;
++	dpdm-supply = <&qusb_phy>;
+ 	qcom,override-usb-current;
++	qcom,force-aicl-rerun;
++	qcom,fastchg-current-ma = <2000>;
+ 	qcom,fastchg-current-comp = <1200>;
+ 	qcom,float-voltage-comp = <15>;
++	qcom,thermal-mitigation = <2000 1500 1200 800 500 0>;
+ 	/delete-property/ qcom,autoadjust-vfloat;
+@@ -55,6 +60,7 @@
+ &usb3 {
+ 	compatible = "qcom,dwc-usb3-msm-legacy";
++	qcom,micro-usb;
+ 	qcom,usbin-vadc = <&pmi8940_vadc>;
+ 	qcom,detect-dpdm-floating;
+ 	vbus_dwc3-supply = <&smbcharger_charger_otg>;
+ 	extcon = <&qpnp_smbcharger>;
+ };
 --- a/drivers/power/supply/qcom/qpnp-smbcharger.c
 +++ b/drivers/power/supply/qcom/qpnp-smbcharger.c
 @@ -8141,5 +8141,7 @@
