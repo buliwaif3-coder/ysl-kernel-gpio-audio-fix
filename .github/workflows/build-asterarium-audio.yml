@@ -118,10 +118,18 @@ jobs:
               '\tINIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);\n'
               '\tINIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);\n')
           replace_once(charger,
-              '\t\tchip->hvdcp_not_supported = true;\n',
+              '\tif (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||\n'
+              '\t    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||\n'
+              '\t    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)\n'
+              '\t\tchip->hvdcp_not_supported = true;\n'
+              '#endif\n',
+              '\tif (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_MIDO ||\n'
+              '\t    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL ||\n'
+              '\t    xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_SAKURA)\n'
               '\t\tchip->hvdcp_not_supported = true;\n'
               '\tif (xiaomi_msm8953_mach_get() == XIAOMI_MSM8953_MACH_YSL)\n'
-              '\t\tsmbchg_default_dcp_icl_ma = 2000;\n')
+              '\t\tsmbchg_default_dcp_icl_ma = 2000;\n'
+              '#endif\n')
 
           print("Applied Asterarium YSL fast-charge edits with all anchors verified.")
           PY
