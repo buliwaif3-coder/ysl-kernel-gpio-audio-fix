@@ -1,6 +1,6 @@
 --- a/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi
 +++ b/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/battery.dtsi
-@@ -17,12 +17,17 @@
+@@ -17,5 +17,9 @@
  	qcom,charge-unknown-battery;
 +	dpdm-supply = <&qusb_phy>;
  	qcom,override-usb-current;
@@ -10,7 +10,7 @@
  	qcom,float-voltage-comp = <15>;
 +	qcom,thermal-mitigation = <2000 1500 1200 800 500 0>;
  	/delete-property/ qcom,autoadjust-vfloat;
-@@ -55,6 +60,7 @@
+@@ -55,7 +60,8 @@
  &usb3 {
  	compatible = "qcom,dwc-usb3-msm-legacy";
 +	qcom,micro-usb;
@@ -21,13 +21,13 @@
  };
 --- a/drivers/power/supply/qcom/qpnp-smbcharger.c
 +++ b/drivers/power/supply/qcom/qpnp-smbcharger.c
-@@ -161,6 +161,7 @@ struct smbchg_chip {
+@@ -161,4 +161,5 @@ struct smbchg_chip {
  	struct parallel_usb_cfg		parallel;
  	struct delayed_work		parallel_en_work;
 +	struct delayed_work		sdp_float_work;
  	struct dentry			*debug_root;
  	struct smbchg_version_tables	tables;
-@@ -4551,6 +4552,27 @@ static bool is_usbin_uv(struct smbchg_chip *chip)
+@@ -4551,6 +4552,30 @@ static bool is_usbin_uv(struct smbchg_chip *chip)
  	return reg &= USBIN_UV_BIT;
  }
  
@@ -58,12 +58,12 @@
  #if IS_ENABLED(CONFIG_MACH_XIAOMI_MIDO)
  static int rerun_apsd(struct smbchg_chip *chip);
  #endif
-@@ -4501,6 +4523,7 @@ static void handle_usb_removal(struct smbchg_chip *chip)
+@@ -4501,3 +4523,4 @@ static void handle_usb_removal(struct smbchg_chip *chip)
  	/* cancel/wait for hvdcp pending work if any */
  	cancel_delayed_work_sync(&chip->hvdcp_det_work);
 +	cancel_delayed_work_sync(&chip->sdp_float_work);
  	smbchg_relax(chip, PM_DETECT_HVDCP);
-@@ -4590,6 +4613,10 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
+@@ -4590,3 +4613,8 @@ static void handle_usb_insertion(struct smbchg_chip *chip)
  	if (chip->typec_psy)
  		update_typec_status(chip);
  	smbchg_change_usb_supply_type(chip, usb_supply_type);
@@ -72,7 +72,7 @@
 +	    usb_supply_type == POWER_SUPPLY_TYPE_USB)
 +		schedule_delayed_work(&chip->sdp_float_work, msecs_to_jiffies(SDP_FLOAT_DELAY_MS));
 +#endif
-@@ -8094,6 +8121,7 @@ static int smbchg_probe(struct platform_device *pdev)
+@@ -8094,3 +8121,4 @@ static int smbchg_probe(struct platform_device *pdev)
  	INIT_DELAYED_WORK(&chip->vfloat_adjust_work, smbchg_vfloat_adjust_work);
  	INIT_DELAYED_WORK(&chip->hvdcp_det_work, smbchg_hvdcp_det_work);
 +	INIT_DELAYED_WORK(&chip->sdp_float_work, smbchg_sdp_float_work);
