@@ -1,6 +1,7 @@
 name: Build Asterarium YSL audio-only kernel
 
 on:
+  workflow_dispatch:
   push:
     branches: [build-asterarium-audio]
     paths:
