@@ -22,7 +22,7 @@ replace_once(
     "\tbool blink_requested;\n"
     "\tstruct alarm low_battery_alarm;\n"
     "\tstruct work_struct low_battery_work;\n"
-    "\tbool low_battery_on;\n};",
+    "\tbool low_battery_on;\n"\n    "\tbool low_battery_active;\n};",
     "controller alarm state",
 )
 
@@ -52,8 +52,12 @@ static void aw2013_low_battery_work(struct work_struct *work)
 	int i, ret;
 
 	battery = power_supply_get_by_name("battery");
-	if (!battery)
+	if (!battery) {
+		if (led_array->low_battery_active)
+			alarm_start_relative(&led_array->low_battery_alarm,
+					     ktime_set(1, 0));
 		return;
+	}
 
 	ret = power_supply_get_property(battery, POWER_SUPPLY_PROP_STATUS,
 					&status);
@@ -61,8 +65,13 @@ static void aw2013_low_battery_work(struct work_struct *work)
 		ret = power_supply_get_property(battery, POWER_SUPPLY_PROP_CAPACITY,
 						&capacity);
 	power_supply_put(battery);
-	if (ret || capacity.intval < 0 || capacity.intval > 100)
+	if (ret || capacity.intval < 0 || capacity.intval > 100) {
+		/* A transient battery read must not silently stop low-battery blink. */
+		if (led_array->low_battery_active)
+			alarm_start_relative(&led_array->low_battery_alarm,
+					     ktime_set(1, 0));
 		return;
+	}
 
 	mutex_lock(&led_array->lock);
 	for (i = 0; i < led_array->num_leds; i++) {
@@ -78,6 +87,7 @@ static void aw2013_low_battery_work(struct work_struct *work)
 	if ((status.intval == POWER_SUPPLY_STATUS_CHARGING ||
 	     led_array->charger_connected) && capacity.intval < 100) {
 		alarm_cancel(&led_array->low_battery_alarm);
+		led_array->low_battery_active = false;
 		led_array->low_battery_on = false;
 		charger_led->blink_requested = false;
 		charger_led->cdev.brightness = charger_led->cdev.max_brightness;
@@ -86,6 +96,7 @@ static void aw2013_low_battery_work(struct work_struct *work)
 	} else if (!led_array->charger_connected &&
 		   status.intval != POWER_SUPPLY_STATUS_CHARGING &&
 		   capacity.intval <= 20) {
+		led_array->low_battery_active = true;
 		led_array->low_battery_on = !led_array->low_battery_on;
 		charger_led->blink_requested = false;
 		charger_led->cdev.brightness = led_array->low_battery_on ?
@@ -96,6 +107,7 @@ static void aw2013_low_battery_work(struct work_struct *work)
 				     ktime_set(1, 0));
 	} else {
 		alarm_cancel(&led_array->low_battery_alarm);
+		led_array->low_battery_active = false;
 		led_array->low_battery_on = false;
 		charger_led->blink_requested = false;
 		charger_led->cdev.brightness = LED_OFF;
