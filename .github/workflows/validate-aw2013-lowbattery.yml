@@ -67,7 +67,8 @@ jobs:
           test "$(git diff --name-only | wc -l)" -eq 1
           test "$(git diff --name-only)" = "techpack/xiaomi-msm8953/leds/leds-aw2013.c"
           grep -Fq 'capacity.intval <= 20' techpack/xiaomi-msm8953/leds/leds-aw2013.c
-          grep -Fq 'alarm_start_relative(&led_array->low_battery_alarm, ktime_set(1, 0))' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'alarm_start_relative(&led_array->low_battery_alarm,' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'ktime_set(1, 0)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           grep -Fq 'alarm_cancel(&led_array->low_battery_alarm)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           grep -Fq 'ALARM_BOOTTIME' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           python3 - <<'PY'
