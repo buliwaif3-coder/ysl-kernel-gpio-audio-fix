@@ -70,7 +70,14 @@ jobs:
           grep -Fq 'alarm_start_relative(&led_array->low_battery_alarm, ktime_set(1, 0))' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           grep -Fq 'alarm_cancel(&led_array->low_battery_alarm)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
           grep -Fq 'ALARM_BOOTTIME' techpack/xiaomi-msm8953/leds/leds-aw2013.c
-          ! grep -Fq 'aw2013_led_blink_set(charger_led, 1)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('techpack/xiaomi-msm8953/leds/leds-aw2013.c').read_text()
+          start = source.index('static void aw2013_low_battery_work')
+          end = source.index('static int aw2013_power_supply_changed', start)
+          assert 'aw2013_led_blink_set' not in source[start:end]
+          assert 'aw2013_apply_brightness_locked' in source[start:end]
+          PY
           ! git diff --unified=0 | grep -Eiq '^[+-].*(regulator|vdd|vcc|gpio|pinctrl|audio|sound|\.dts)'
           echo 'PASS: only AW2013 LED driver changed; software brightness toggling uses BOOTTIME alarm.'
 
