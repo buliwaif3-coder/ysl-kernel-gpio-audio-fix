@@ -27,25 +27,14 @@ replace_once(
 )
 
 replace_once(
-    "\tif (led_array->charger_connected == !!supplied)\n"
-    "\t\tgoto unlock;",
-    "\tif (led_array->charger_connected == !!supplied) {\n"
-    "\t\tschedule_delayed_work(&led_array->low_battery_work, 0);\n"
-    "\t\tgoto unlock;\n"
-    "\t}",
-    "unchanged charger state notification",
-)
-
-replace_once(
     "\t\taw2013_apply_brightness_locked(charger_led, brightness);\n"
     "\t}\n\nunlock:\n"
     "\tmutex_unlock(&led_array->lock);",
     "\t\taw2013_apply_brightness_locked(charger_led, brightness);\n"
-    "\t}\n"
-    "\tschedule_delayed_work(&led_array->low_battery_work, 0);\n\n"
-    "unlock:\n"
+    "\t}\n\nunlock:\n"
+    "\tschedule_delayed_work(&led_array->low_battery_work, 0);\n"
     "\tmutex_unlock(&led_array->lock);",
-    "start low-battery monitor after charger state change",
+    "start low-battery monitor on every charger notification",
 )
 
 low_battery_fn = r'''
