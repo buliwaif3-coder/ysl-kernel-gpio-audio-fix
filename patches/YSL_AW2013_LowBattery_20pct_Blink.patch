@@ -1,20 +1,24 @@
 From: ChatGPT
 Subject: [PATCH] leds: aw2013: blink YSL charge LED at 20 percent and below
 
-Apply this patch AFTER patches/YSL_AW2013_Charge_LED.patch.
-It changes only the AW2013 charge-indicator state machine.
+Apply after patches/YSL_AW2013_Charge_LED.patch.
 
-Unplugged/discharging at <=20%: toggle the white channel every 500 ms
-(about a 1-second complete on/off cycle).
-Charging: steady on (existing charge-indicator range below 100%).
-Above 20% while not charging: off.
-No regulator, DTS supply, audio, speaker GPIO, Bluetooth, or camera changes.
+At <=20% while not charging, toggle the white LED every 500 ms
+(1 second full on/off cycle). While charging below 100%, keep it solid.
+Above 20% while not charging, turn it off. The existing power-supply
+notifier starts the work when battery state changes; delayed work repeats
+only while low. No regulator, DTS supply, audio, speaker GPIO, Bluetooth,
+or camera changes.
 
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 @@ -1,1 +1,2 @@
  	bool psy_notifier_registered;
 +	bool blink_on;
+@@ -1,2 +1,3 @@
+ 	enum led_brightness brightness;
+ 	int rc;
++	bool repeat = false;
 @@ -1,3 +1,11 @@
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
@@ -27,13 +31,14 @@ No regulator, DTS supply, audio, speaker GPIO, Bluetooth, or camera changes.
 +		controller->blink_on = !controller->blink_on;
 +		brightness = controller->blink_on ?
 +			controller->charge_led->cdev.max_brightness : LED_OFF;
++		repeat = true;
 +	} else {
 +		controller->blink_on = false;
 +		brightness = LED_OFF;
 +	}
-@@ -1,2 +1,5 @@
+@@ -1,2 +1,4 @@
  	if (controller->charge_led->cdev.brightness != brightness)
  		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
-+
-+	schedule_delayed_work(&controller->charge_work,
-+			       msecs_to_jiffies(500));
++	if (repeat)
++		schedule_delayed_work(&controller->charge_work,
++				      msecs_to_jiffies(500));
