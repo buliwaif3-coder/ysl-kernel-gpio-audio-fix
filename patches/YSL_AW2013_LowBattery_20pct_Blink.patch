@@ -12,14 +12,22 @@ or camera changes.
 
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -1,1 +1,2 @@
+@@ -66,6 +66,7 @@ struct aw2013_led {
+ 	struct delayed_work charge_work;
+ 	bool charge_indicator;
  	bool psy_notifier_registered;
 +	bool blink_on;
-@@ -1,2 +1,3 @@
+ };
+@@ -318,8 +319,9 @@ static void aw2013_charge_work(struct work_struct *work)
+ 	struct power_supply *battery;
+ 	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
  	int rc;
 +	bool repeat = false;
-@@ -1,3 +1,13 @@
+
+ 	if (!controller->charge_indicator || !controller->charge_led)
+ 		return;
+@@ -348,9 +350,17 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
@@ -36,7 +44,7 @@ or camera changes.
 +		controller->blink_on = false;
 +		brightness = LED_OFF;
 +	}
-@@ -1,2 +1,5 @@
+@@ -358,3 +368,5 @@ static void aw2013_charge_work(struct work_struct *work)
  	if (controller->charge_led->cdev.brightness != brightness)
  		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
 +	if (repeat)
