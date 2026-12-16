@@ -22,7 +22,8 @@ replace_once(
     "\tbool blink_requested;\n"
     "\tstruct alarm low_battery_alarm;\n"
     "\tstruct work_struct low_battery_work;\n"
-    "\tbool low_battery_on;\n"\n    "\tbool low_battery_active;\n};",
+    "\tbool low_battery_on;\n"
+    "\tbool low_battery_active;\n};",
     "controller alarm state",
 )
 
