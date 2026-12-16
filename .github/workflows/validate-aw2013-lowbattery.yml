@@ -1,3 +1,4 @@
+# AW2013-only patch validation; intentionally does not invoke the full kernel build workflow.
 name: Validate YSL AW2013 low-battery LED patch
 
 on:
