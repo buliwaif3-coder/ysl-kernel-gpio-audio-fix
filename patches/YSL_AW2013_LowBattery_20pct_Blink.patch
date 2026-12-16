@@ -1,0 +1,39 @@
+From: ChatGPT
+Subject: [PATCH] leds: aw2013: blink YSL charge LED at 20 percent and below
+
+Apply this patch AFTER patches/YSL_AW2013_Charge_LED.patch.
+It changes only the AW2013 charge-indicator state machine.
+
+Unplugged/discharging at <=20%: toggle the white channel every 500 ms
+(about a 1-second complete on/off cycle).
+Charging: steady on (existing charge-indicator range below 100%).
+Above 20% while not charging: off.
+No regulator, DTS supply, audio, speaker GPIO, Bluetooth, or camera changes.
+
+--- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
++++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
+@@ -1,1 +1,2 @@
+ 	bool psy_notifier_registered;
++	bool blink_on;
+@@ -1,3 +1,10 @@
+-	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
+-		      capacity.intval >= 0 && capacity.intval < 100) ?
+-		     controller->charge_led->cdev.max_brightness : LED_OFF;
++	if (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
++	    capacity.intval >= 0 && capacity.intval < 100) {
++		controller->blink_on = false;
++		brightness = controller->charge_led->cdev.max_brightness;
++	} else if (capacity.intval >= 0 && capacity.intval <= 20) {
++		controller->blink_on = !controller->blink_on;
++		brightness = controller->blink_on ?
++			controller->charge_led->cdev.max_brightness : LED_OFF;
++	} else {
++		controller->blink_on = false;
++		brightness = LED_OFF;
++	}
+@@ -1,3 +1,5 @@
+ 	if (controller->charge_led->cdev.brightness != brightness)
+ 		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
++
++	schedule_delayed_work(&controller->charge_work,
++			       msecs_to_jiffies(500));
