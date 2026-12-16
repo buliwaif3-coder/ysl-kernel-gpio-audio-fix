@@ -12,38 +12,39 @@ def replace_once(old, new, label):
     source = source.replace(old, new, 1)
 
 replace_once(
-    "#include <linux/power_supply.h>\n",
-    "#include <linux/power_supply.h>\n#include <linux/workqueue.h>\n",
-    "workqueue include",
+    "#include <linux/delay.h>\n",
+    "#include <linux/delay.h>\n#include <linux/alarmtimer.h>\n",
+    "alarmtimer include",
 )
 
 replace_once(
     "\tbool blink_requested;\n};",
     "\tbool blink_requested;\n"
-    "\tstruct delayed_work low_battery_work;\n};",
-    "controller state",
-)
-
-replace_once(
-    "\t\taw2013_apply_brightness_locked(charger_led, brightness);\n"
-    "\t}\n\nunlock:\n"
-    "\tmutex_unlock(&led_array->lock);",
-    "\t\taw2013_apply_brightness_locked(charger_led, brightness);\n"
-    "\t}\n\nunlock:\n"
-    "\tschedule_delayed_work(&led_array->low_battery_work, 0);\n"
-    "\tmutex_unlock(&led_array->lock);",
-    "queue one-shot battery-state evaluation after every power-supply notification",
+    "\tstruct alarm low_battery_alarm;\n"
+    "\tstruct work_struct low_battery_work;\n"
+    "\tbool low_battery_on;\n};",
+    "controller alarm state",
 )
 
 low_battery_fn = r'''
 /*
- * AW2013 runs the low-battery blink autonomously.  Do not use a periodic
- * delayed-work timer here: it stops while the application CPU is suspended.
+ * The BOOTTIME alarm wakes the application processor once per second while
+ * low-battery indication is active.  The LED itself is switched by ordinary
+ * AW2013 brightness writes; no AW2013 breathe/blink engine is programmed.
  */
+static enum alarmtimer_restart
+aw2013_low_battery_alarm_cb(struct alarm *alarm, ktime_t now)
+{
+	struct aw2013_led *led_array =
+		container_of(alarm, struct aw2013_led, low_battery_alarm);
+
+	schedule_work(&led_array->low_battery_work);
+	return ALARMTIMER_NORESTART;
+}
+
 static void aw2013_low_battery_work(struct work_struct *work)
 {
-	struct aw2013_led *led_array = container_of(to_delayed_work(work),
-						    struct aw2013_led,
+	struct aw2013_led *led_array = container_of(work, struct aw2013_led,
 						    low_battery_work);
 	struct power_supply *battery;
 	union power_supply_propval status, capacity;
@@ -76,24 +77,26 @@ static void aw2013_low_battery_work(struct work_struct *work)
 
 	if ((status.intval == POWER_SUPPLY_STATUS_CHARGING ||
 	     led_array->charger_connected) && capacity.intval < 100) {
-		/* Charging always wins: steady charge indication, never blink. */
+		alarm_cancel(&led_array->low_battery_alarm);
+		led_array->low_battery_on = false;
 		charger_led->blink_requested = false;
+		charger_led->cdev.brightness = charger_led->cdev.max_brightness;
 		aw2013_apply_brightness_locked(charger_led,
 					       charger_led->cdev.max_brightness);
 	} else if (!led_array->charger_connected &&
 		   status.intval != POWER_SUPPLY_STATUS_CHARGING &&
 		   capacity.intval <= 20) {
-		/*
-		 * AW2013 timing fields are hardware time codes, not milliseconds.
-		 * 0.13s rise + 0.52s hold + 0.13s fall + 1.04s off
-		 * gives an autonomous ~1.82s cycle without waking the CPU.
-		 */
-		charger_led->pdata->rise_time_ms = 0;
-		charger_led->pdata->hold_time_ms = 2;
-		charger_led->pdata->fall_time_ms = 0;
-		charger_led->pdata->off_time_ms = 3;
-		aw2013_led_blink_set(charger_led, 1);
+		led_array->low_battery_on = !led_array->low_battery_on;
+		charger_led->blink_requested = false;
+		charger_led->cdev.brightness = led_array->low_battery_on ?
+			charger_led->cdev.max_brightness : LED_OFF;
+		aw2013_apply_brightness_locked(charger_led,
+					       charger_led->cdev.brightness);
+		alarm_start_relative(&led_array->low_battery_alarm,
+				     ktime_set(1, 0));
 	} else {
+		alarm_cancel(&led_array->low_battery_alarm);
+		led_array->low_battery_on = false;
 		charger_led->blink_requested = false;
 		charger_led->cdev.brightness = LED_OFF;
 		aw2013_apply_brightness_locked(charger_led, LED_OFF);
@@ -107,23 +110,44 @@ unlock:
 replace_once(
     "static int aw2013_power_supply_changed(struct notifier_block *nb,",
     low_battery_fn + "\nstatic int aw2013_power_supply_changed(struct notifier_block *nb,",
-    "autonomous hardware blink state handler",
+    "software low-battery alarm and worker",
+)
+
+replace_once(
+    "\tif (event == PSY_EVENT_PROP_CHANGED)\n"
+    "\t\tschedule_work(&led_array->charger_work);",
+    "\tif (event == PSY_EVENT_PROP_CHANGED) {\n"
+    "\t\tschedule_work(&led_array->charger_work);\n"
+    "\t\tschedule_work(&led_array->low_battery_work);\n"
+    "\t}",
+    "refresh LED state on battery notifications",
 )
 
 replace_once(
     "\tINIT_WORK(&led_array->charger_work, aw2013_charger_work);",
     "\tINIT_WORK(&led_array->charger_work, aw2013_charger_work);\n"
-    "\tINIT_DELAYED_WORK(&led_array->low_battery_work,\n"
-    "\t\t\t   aw2013_low_battery_work);",
-    "one-shot work initialization",
+    "\tINIT_WORK(&led_array->low_battery_work, aw2013_low_battery_work);\n"
+    "\talarm_init(&led_array->low_battery_alarm, ALARM_BOOTTIME,\n"
+    "\t\t    aw2013_low_battery_alarm_cb);",
+    "initialize low-battery alarm",
 )
 
 replace_once(
+    "\tschedule_work(&led_array->charger_work);\n\n\treturn 0;",
+    "\tschedule_work(&led_array->charger_work);\n"
+    "\tschedule_work(&led_array->low_battery_work);\n\n\treturn 0;",
+    "initial low-battery state evaluation",
+)
+
+replace_once(
+    "\tpower_supply_unreg_notifier(&led_array->psy_nb);\n"
     "\tcancel_work_sync(&led_array->charger_work);",
-    "\tcancel_work_sync(&led_array->charger_work);\n"
-    "\tcancel_delayed_work_sync(&led_array->low_battery_work);",
-    "one-shot work cleanup",
+    "\tpower_supply_unreg_notifier(&led_array->psy_nb);\n"
+    "\talarm_cancel(&led_array->low_battery_alarm);\n"
+    "\tcancel_work_sync(&led_array->low_battery_work);\n"
+    "\tcancel_work_sync(&led_array->charger_work);",
+    "cancel alarm and work during remove",
 )
 
 path.write_text(source)
-print("Applied AW2013 autonomous low-battery blink; only leds-aw2013.c is modified.")
+print("Applied software-only AW2013 brightness blinking with a BOOTTIME wake alarm.")
