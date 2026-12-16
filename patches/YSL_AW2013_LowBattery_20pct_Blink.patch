@@ -5,20 +5,19 @@ Apply after patches/YSL_AW2013_Charge_LED.patch.
 
 At <=20% while not charging, toggle the white LED every 500 ms
 (1 second full on/off cycle). While charging below 100%, keep it solid.
-Above 20% while not charging, turn it off. The existing power-supply
-notifier starts the work when battery state changes; delayed work repeats
-only while low. No regulator, DTS supply, audio, speaker GPIO, Bluetooth,
+Above 20% while not charging, turn it off. Delayed work repeats only
+while low. No regulator, DTS supply, audio, speaker GPIO, Bluetooth,
 or camera changes.
 
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -66,6 +66,7 @@ struct aw2013_led {
+@@ -70,4 +70,5 @@ struct aw2013_led {
  	struct delayed_work charge_work;
  	bool charge_indicator;
  	bool psy_notifier_registered;
 +	bool blink_on;
  };
-@@ -318,8 +319,9 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -327,7 +327,8 @@ static void aw2013_charge_work(struct work_struct *work)
  	struct power_supply *battery;
  	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
@@ -27,7 +26,7 @@ or camera changes.
 
  	if (!controller->charge_indicator || !controller->charge_led)
  		return;
-@@ -348,9 +350,17 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -348,3 +348,15 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
@@ -44,7 +43,7 @@ or camera changes.
 +		controller->blink_on = false;
 +		brightness = LED_OFF;
 +	}
-@@ -358,3 +368,5 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -358,2 +358,5 @@ static void aw2013_charge_work(struct work_struct *work)
  	if (controller->charge_led->cdev.brightness != brightness)
  		aw2013_set_brightness(&controller->charge_led->cdev, brightness);
 +	if (repeat)
