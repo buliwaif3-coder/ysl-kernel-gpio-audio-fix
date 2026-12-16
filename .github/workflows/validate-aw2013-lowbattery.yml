@@ -1,0 +1,54 @@
+name: Validate YSL AW2013 low-battery LED patch
+
+on:
+  push:
+    branches: [snady-aw2013-20pct-blink]
+    paths:
+      - 'patches/YSL_AW2013_Charge_LED.patch'
+      - 'patches/YSL_AW2013_LowBattery_20pct_Blink.patch'
+      - '.github/workflows/validate-aw2013-lowbattery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout patch repository
+        uses: actions/checkout@v4
+        with:
+          path: patch-config
+
+      - name: Checkout exact YSL kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Check and apply charge LED baseline
+        working-directory: kernel-src
+        run: |
+          git apply --check ../patch-config/patches/YSL_AW2013_Charge_LED.patch
+          git apply ../patch-config/patches/YSL_AW2013_Charge_LED.patch
+
+      - name: Check and apply 20 percent blink patch
+        working-directory: kernel-src
+        run: |
+          git apply --check ../patch-config/patches/YSL_AW2013_LowBattery_20pct_Blink.patch
+          git apply ../patch-config/patches/YSL_AW2013_LowBattery_20pct_Blink.patch
+          git diff --check
+
+      - name: Enforce LED-only scope and behavior
+        working-directory: kernel-src
+        run: |
+          test "$(git diff --name-only | wc -l)" -eq 2
+          git diff --name-only | grep -Fxq techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          git diff --name-only | grep -Fxq arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/misc.dtsi
+          grep -Fq 'capacity.intval <= 20' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'msecs_to_jiffies(500)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'controller->blink_on = false;' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          echo 'PASS: both patches apply; only AW2013 driver and YSL LED opt-in DTS are modified.'
