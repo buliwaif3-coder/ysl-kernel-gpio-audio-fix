@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Camera investigation <camera-investigation@local>
+Date: Wed, 16 Dec 2026 17:00:00 +0200
+Subject: [PATCH] msm: camera: vfe47: clear raw IRQ status before masking
+
+The 4.9 implementation reads both VFE IRQ status registers, acknowledges
+the complete values, and only then masks the values returned to the IRQ
+dispatcher. The 4.19 implementation masks first and acknowledges only
+enabled bits. This leaves disabled pending status bits unacknowledged.
+
+Restore the 4.9 acknowledge-before-mask ordering. Keep the existing
+4.19 recovery loop and error-status handling unchanged.
+
+This is an isolated diagnostic patch for VFE47 IRQ handling. It does not
+modify camera DTS, sensor power sequencing, audio, Bluetooth, or speaker
+code.
+
+---
+ drivers/media/platform/msm/camera_v2/isp/msm_isp47.c | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp47.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp47.c
+index 0000000..0000000 100644
+--- a/drivers/media/platform/msm/camera_v2/isp/msm_isp47.c
++++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp47.c
+@@ -584,12 +584,13 @@ void msm_vfe47_read_and_clear_irq_status(struct vfe_device *vfe_dev,
+ 	*irq_status0 = msm_camera_io_r(vfe_dev->vfe_base + 0x6C);
+ 	*irq_status1 = msm_camera_io_r(vfe_dev->vfe_base + 0x70);
+ 
+-	/* Mask off bits that are not enabled */
+-	*irq_status0 &= vfe_dev->irq0_mask;
+-	*irq_status1 &= vfe_dev->irq1_mask;
+-
++	/* Acknowledge all pending status bits before filtering. */
+ 	msm_camera_io_w(*irq_status0, vfe_dev->vfe_base + 0x64);
+ 	msm_camera_io_w(*irq_status1, vfe_dev->vfe_base + 0x68);
+ 	msm_camera_io_w_mb(1, vfe_dev->vfe_base + 0x58);
++
++	/* Mask off bits that are not enabled */
++	*irq_status0 &= vfe_dev->irq0_mask;
++	*irq_status1 &= vfe_dev->irq1_mask;
+ 	/* check if status register is cleared if not clear again*/
+ 	while (*irq_status0 &&
+ 		(*irq_status0 & msm_camera_io_r(vfe_dev->vfe_base + 0x6C)) &&
+--
+2.0.0
