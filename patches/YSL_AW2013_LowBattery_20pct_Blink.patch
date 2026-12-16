@@ -17,7 +17,7 @@ or camera changes.
  	bool psy_notifier_registered;
 +	bool blink_on;
  };
-@@ -327,7 +327,8 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -327,6 +327,7 @@ static void aw2013_charge_work(struct work_struct *work)
  	struct power_supply *battery;
  	union power_supply_propval status, capacity;
  	enum led_brightness brightness;
@@ -26,7 +26,7 @@ or camera changes.
 
  	if (!controller->charge_indicator || !controller->charge_led)
  		return;
-@@ -348,3 +348,15 @@ static void aw2013_charge_work(struct work_struct *work)
+@@ -348,3 +348,13 @@ static void aw2013_charge_work(struct work_struct *work)
 -	brightness = (status.intval == POWER_SUPPLY_STATUS_CHARGING &&
 -		      capacity.intval >= 0 && capacity.intval < 100) ?
 -		     controller->charge_led->cdev.max_brightness : LED_OFF;
