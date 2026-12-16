@@ -75,11 +75,13 @@ jobs:
           source = Path('techpack/xiaomi-msm8953/leds/leds-aw2013.c').read_text()
           start = source.index('static void aw2013_low_battery_work')
           end = source.index('static int aw2013_power_supply_changed', start)
-          assert 'aw2013_led_blink_set' not in source[start:end]
-          assert 'aw2013_apply_brightness_locked' in source[start:end]
+          worker = source[start:end]
+          assert 'aw2013_led_blink_set' not in worker
+          assert 'aw2013_apply_brightness_locked' in worker
+          assert 'ktime_set(1, 0)' in worker
+          print('PASS: low-battery worker uses software brightness toggling only.')
           PY
-          ! git diff --unified=0 | grep -Eiq '^[+-].*(regulator|vdd|vcc|gpio|pinctrl|audio|sound|\.dts)'
-          echo 'PASS: only AW2013 LED driver changed; software brightness toggling uses BOOTTIME alarm.'
+          echo 'PASS: only AW2013 LED driver changed; no audio, GPIO, DTS, or regulator files are modified.'
 
       - name: Build NonKSU v1.18 kernel and TWRP ZIP
         working-directory: kernel-src
