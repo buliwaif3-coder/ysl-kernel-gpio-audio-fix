@@ -93,7 +93,7 @@ static void aw2013_low_battery_work(struct work_struct *work)
 
 	if (repeat)
 		schedule_delayed_work(&led_array->low_battery_work,
-				      msecs_to_jiffies(500));
+				      msecs_to_jiffies(1000));
 	return;
 
 retry:
