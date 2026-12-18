@@ -61,3 +61,5 @@ jobs:
             CC=clang-13 LD=ld.lld-13 AR=llvm-ar-13 NM=llvm-nm-13 \
             OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13 \
             HOSTCC=clang-13 -j2 drivers/media/platform/msm/camera_v2/isp/msm_isp40.o
+
+# Trigger validation after correcting the patch escape sequence.
