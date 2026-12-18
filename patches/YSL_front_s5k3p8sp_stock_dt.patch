@@ -61,7 +61,7 @@
  			"sensor_gpio_vana",
  			"sensor_gpio_vdig",
  			"cam_vio",
-@@ -121,6 +117,6 @@
+@@ -121,5 +117,5 @@
  		clocks = <&clock_gcc clk_mclk1_clk_src>,
  				<&clock_gcc clk_gcc_camss_mclk1_clk>;
  		clock-names = "cam_src_clk", "cam_clk";
