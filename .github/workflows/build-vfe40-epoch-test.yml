@@ -1,0 +1,129 @@
+name: Build YSL VFE40 EPOCH1 3.18 parity test ZIP
+
+on:
+  push:
+    branches: [camera-vfe40-318-epoch-compare]
+    paths:
+      - '.github/workflows/build-vfe40-epoch-test.yml'
+      - 'patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ysl-vfe40-epoch-test
+  cancel-in-progress: false
+
+jobs:
+  build-test-zip:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout golden build configuration and packaging scripts
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: build-config
+
+      - name: Checkout isolated camera experiment
+        uses: actions/checkout@v4
+        with:
+          path: experiment
+
+      - name: Validate build scripts
+        working-directory: build-config
+        run: |
+          bash -n ./build_ysl_4.19.sh
+          bash -n ./make_ysl_recovery_flashable_zip.sh
+          bash -n ./scripts/verify_ysl_audio_wiring.sh
+
+      - name: Checkout pinned YSL 4.19 kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison m4 build-essential clang-13 clang++-13 flex lld-13 llvm-13 \
+            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libssl-dev libelf-dev libncurses-dev libncurses5-dev dwarves \
+            python3 rsync zip kmod pkg-config openssl cpio device-tree-compiler \
+            git curl ca-certificates
+
+      - name: Apply golden audio and Bluetooth baseline
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          git apply ../build-config/patches/YSL_4.19_Kaite_active_branch_candidate.patch
+          : > .scmversion
+          git diff --check
+
+      - name: Apply golden AW2013 low-battery LED behavior
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch
+          git apply ../build-config/patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch
+          grep -Fq 'capacity.intval <= 20' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          grep -Fq 'msecs_to_jiffies(500)' techpack/xiaomi-msm8953/leds/leds-aw2013.c
+          git diff --check
+
+      - name: Apply only the VFE40 EPOCH1 3.18 parity experiment
+        working-directory: kernel-src
+        run: |
+          git apply --check ../experiment/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
+          git apply ../experiment/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
+          ! grep -n 'epoch_line1' drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
+          git diff --check
+
+      - name: Prepare build environment and verify audio baseline
+        working-directory: build-config
+        run: |
+          ln -s "$GITHUB_WORKSPACE/kernel-src" msm-4.19-mi8953-latest
+          bash ./scripts/verify_ysl_audio_wiring.sh "$GITHUB_WORKSPACE/kernel-src"
+          grep -Fqx 'CONFIG_LEDS_AW2013_MI8953=y' running-4.19.config
+
+      - name: Remove generated build outputs
+        working-directory: build-config
+        run: |
+          rm -rf out-ysl-4.19 early-artifact ysl-4.19.325-build-output \
+            YSL_Kaite_4.19_AnyKernel3_TEMPLATE \
+            YSL_Kaite_4.19.325_Recovery_Flashable.zip SHA256SUMS.txt
+
+      - name: Build patched kernel image and modules
+        working-directory: build-config
+        env:
+          LLVM_VER: "13"
+          JOBS: "2"
+        run: |
+          bash ./build_ysl_4.19.sh all
+          test -s early-artifact/Image.gz-dtb
+          test -s ysl-4.19.325-build-output/Image.gz-dtb
+          sha256sum early-artifact/Image.gz-dtb ysl-4.19.325-build-output/Image.gz-dtb
+
+      - name: Package isolated EPOCH1 test as YSL Recovery ZIP
+        working-directory: build-config
+        run: |
+          mkdir -p YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_Kaite_4.19_AnyKernel3_TEMPLATE
+          bash ./make_ysl_recovery_flashable_zip.sh ./ysl-4.19.325-build-output
+          unzip -tq YSL_Kaite_4.19.325_Recovery_Flashable.zip
+          cp early-artifact/Image.gz-dtb YSL_EPOCH1_318_PARITY_Image.gz-dtb
+          sha256sum YSL_Kaite_4.19.325_Recovery_Flashable.zip YSL_EPOCH1_318_PARITY_Image.gz-dtb > SHA256SUMS.txt
+
+      - name: Upload test ZIP, kernel image and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-VFE40-EPOCH1-3.18-PARITY-TEST
+          path: |
+            build-config/YSL_Kaite_4.19.325_Recovery_Flashable.zip
+            build-config/YSL_EPOCH1_318_PARITY_Image.gz-dtb
+            build-config/SHA256SUMS.txt
+            build-config/ysl-4.19.325-build-output/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
