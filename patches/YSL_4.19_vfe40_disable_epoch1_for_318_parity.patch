@@ -1,19 +1,11 @@
 diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
 --- a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
 +++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
-@@ -1358,7 +1358,6 @@
- static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
- 	struct msm_vfe_pix_cfg *pix_cfg)
- {
+@@ -1361,3 +1361,2 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
  	uint16_t first_pixel, last_pixel, first_line, last_line;
 -	uint16_t epoch_line1;
  	struct msm_vfe_camif_cfg *camif_cfg = &pix_cfg->camif_cfg;
- 	uint32_t val, subsample_period, subsample_pattern;
- 	struct msm_vfe_camif_subsample_cfg *subsample_cfg =
-@@ -1374,12 +1373,6 @@
- 	first_pixel = camif_cfg->first_pixel;
- 	last_pixel = camif_cfg->last_pixel;
- 	first_line = camif_cfg->first_line;
+@@ -1377,11 +1376,3 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
  	last_line = camif_cfg->last_line;
 -	epoch_line1 = camif_cfg->epoch_line1;
 -
@@ -24,17 +16,12 @@ diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/medi
 -		epoch_line1 = last_line - 100;
  
  	subsample_period = camif_cfg->subsample_cfg.irq_subsample_period;
- 	subsample_pattern = camif_cfg->subsample_cfg.irq_subsample_pattern;
-@@ -1395,11 +1388,6 @@
- 
- 	msm_camera_io_w(first_line << 16 | last_line,
- 	vfe_dev->vfe_base + 0x308);
--
+@@ -1398,8 +1390,1 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
 -	/* configure EPOCH0: 20 lines, and
 -	 * configure EPOCH1: epoch_line1 before EOF
 -	 */
 -	msm_camera_io_w_mb(0x140000 | epoch_line1,
 -		vfe_dev->vfe_base + 0x318);
--	pr_debug("%s:%d: epoch_line1: %d\n",
+-	pr_debug("%s:%d: epoch_line1: %d\\n",
 -		__func__, __LINE__, epoch_line1);
  	if (subsample_period && subsample_pattern) {
