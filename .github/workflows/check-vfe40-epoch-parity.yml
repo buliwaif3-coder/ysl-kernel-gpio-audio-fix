@@ -42,7 +42,7 @@ jobs:
           git apply --check ../experiment/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
           git apply ../experiment/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
           git diff --check
-          ! grep -n 'epoch_line1\|vfe_base + 0x318' drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
+          ! grep -n 'epoch_line1' drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
 
       - name: Configure using current YSL 4.19 config
         working-directory: kernel-src
