@@ -1,0 +1,38 @@
+name: Inspect stock YSL boot image
+on:
+  push:
+    branches: [inspect-stock-boot-318]
+    paths: [".github/workflows/inspect-stock-boot.yml"]
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract boot.img from uploaded boot.zip
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, struct, json, hashlib
+          z=zipfile.ZipFile("boot.zip")
+          names=z.namelist()
+          print("ZIP entries:", names)
+          boot=z.read("boot.img")
+          pathlib.Path("out").mkdir()
+          pathlib.Path("out/boot.img").write_bytes(boot)
+          if boot[:8] != b"ANDROID!":
+              raise SystemExit("Not an Android boot image: "+boot[:8].hex())
+          page=struct.unpack_from("<I",boot,36)[0]
+          ksize=struct.unpack_from("<I",boot,8)[0]
+          rsize=struct.unpack_from("<I",boot,16)[0]
+          hver=struct.unpack_from("<I",boot,40)[0]
+          off=page
+          kernel=boot[off:off+ksize]
+          pathlib.Path("out/kernel.bin").write_bytes(kernel)
+          info={"boot_size":len(boot),"page_size":page,"kernel_size":ksize,"ramdisk_size":rsize,"header_version":hver,"kernel_magic":kernel[:16].hex(),"boot_sha256":hashlib.sha256(boot).hexdigest(),"kernel_sha256":hashlib.sha256(kernel).hexdigest()}
+          pathlib.Path("out/boot-info.json").write_text(json.dumps(info,indent=2))
+          print(json.dumps(info,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-ysl-boot-extracted
+          path: out/
+          retention-days: 7
