@@ -22,6 +22,6 @@ diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/medi
 -	 */
 -	msm_camera_io_w_mb(0x140000 | epoch_line1,
 -		vfe_dev->vfe_base + 0x318);
--	pr_debug("%s:%d: epoch_line1: %d\\n",
+-	pr_debug("%s:%d: epoch_line1: %d\n",
 -		__func__, __LINE__, epoch_line1);
  	if (subsample_period && subsample_pattern) {
