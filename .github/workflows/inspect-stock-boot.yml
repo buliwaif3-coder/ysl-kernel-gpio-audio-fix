@@ -2,7 +2,7 @@ name: Inspect stock YSL boot image
 on:
   push:
     branches: [inspect-stock-boot-318]
-    paths: [".github/workflows/inspect-stock-boot.yml"]
+    paths: [".github/workflows/inspect-stock-boot.yml", "inspect-stock-boot.trigger"]
 jobs:
   extract:
     runs-on: ubuntu-latest
