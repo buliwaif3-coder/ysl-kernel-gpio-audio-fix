@@ -1,9 +1,9 @@
 diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
 --- a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
 +++ b/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c
-@@ -1363,1 +1363,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
+@@ -1362,1 +1361,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
 -	uint16_t epoch_line1;
-@@ -1377,7 +1376,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
+@@ -1378,7 +1377,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
 -	epoch_line1 = camif_cfg->epoch_line1;
 -
 -	if ((epoch_line1 <= 0) || (epoch_line1 > last_line))
@@ -11,7 +11,7 @@ diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/medi
 -
 -	if ((last_line - epoch_line1) > 100)
 -		epoch_line1 = last_line - 100;
-@@ -1396,7 +1388,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
+@@ -1398,7 +1391,0 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
 -	/* configure EPOCH0: 20 lines, and
 -	 * configure EPOCH1: epoch_line1 before EOF
 -	 */
