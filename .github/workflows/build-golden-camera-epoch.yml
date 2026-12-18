@@ -1,0 +1,100 @@
+name: Build golden v1.18 plus camera-only EPOCH1 experiment
+
+on:
+  push:
+    branches: [camera-vfe40-318-epoch-compare]
+    paths:
+      - ".github/workflows/build-golden-camera-epoch.yml"
+      - "patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch"
+      - "patches/Snady_v1.18_AW2013_off_at_100.patch"
+      - "scripts/apply_ysl_lowbattery_blink.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout exact golden build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+          ref: camera-vfe40-318-epoch-compare
+
+      - name: Checkout exact golden v1.18 kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: Priyanshu64875/kernel-ysl4.19
+          ref: v1.18
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Set swap space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y bc bison flex cpio zip unzip curl wget zstd tar make build-essential libssl-dev libelf-dev zlib1g-dev liblz4-tool python3 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi gcc-arm-linux-gnueabihf binutils dos2unix kmod ccache
+
+      - name: Install same ZyC Clang 12 toolchain as golden build
+        run: |
+          mkdir -p kernel-src/clang-zyc
+          CLANG_URL="$(curl -fsSL https://raw.githubusercontent.com/ZyCromerZ/Clang/main/Clang-12-link.txt)"
+          curl -fsSL "$CLANG_URL" -o /tmp/zyc-clang.tar.gz
+          tar -xf /tmp/zyc-clang.tar.gz -C kernel-src/clang-zyc
+          test -x kernel-src/clang-zyc/bin/clang
+
+      - name: Reapply only the golden build's existing LED behavior
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          git apply ../build-config/patches/Snady_v1.18_AW2013_off_at_100.patch
+          python3 ../build-config/scripts/apply_ysl_lowbattery_blink.py
+
+      - name: Apply camera-only EPOCH1 parity experiment
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
+          git apply ../build-config/patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch
+          git diff --check
+          echo "Changed source files:"
+          git diff --name-only
+          test "$(git diff --name-only | sort | tr '\n' ' ')" = "drivers/media/platform/msm/camera_v2/isp/msm_isp40.c techpack/xiaomi-msm8953/leds/leds-aw2013.c "
+          git diff -- drivers/media/platform/msm/camera_v2/isp/msm_isp40.c > /tmp/camera-only.diff
+          grep -q 'vfe_base + 0x318' /tmp/camera-only.diff
+          echo "PASS: only camera EPOCH1 and the two pre-existing golden LED modifications are present."
+          echo "PASS: no audio, Bluetooth, speaker, GPIO, DTS, charging, or regulator source was patched."
+
+      - name: Build NonKSU kernel and TWRP ZIP using golden build command
+        working-directory: kernel-src
+        env:
+          KBUILD_BUILD_USER: "YSL-LED20-2S"
+          KBUILD_BUILD_HOST: "GitHub-Actions"
+        run: |
+          set -o pipefail
+          bash ./build_ysl.sh NonKSU 2>&1 | tee build-golden-camera-epoch.log
+          zipfile="$(find AnyKernel -maxdepth 1 -type f -name 'Snady-Kernel-v1-NonKSU-ysl-*.zip' -print -quit)"
+          test -n "$zipfile"
+          unzip -tq "$zipfile"
+          unzip -Z1 "$zipfile" | grep -Eq '^Image.gz-dtb$|^Image.gz$'
+          sha256sum "$zipfile" | tee SHA256SUMS.txt
+          echo "$zipfile" > BUILD_ZIP_PATH.txt
+          cp "$zipfile" "$GITHUB_WORKSPACE/"
+
+      - name: Upload experimental TWRP ZIP and audit files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Golden-v1.18-Camera-EPOCH1-Experiment
+          path: |
+            kernel-src/AnyKernel/Snady-Kernel-v1-NonKSU-ysl-*.zip
+            kernel-src/SHA256SUMS.txt
+            kernel-src/BUILD_ZIP_PATH.txt
+            kernel-src/build-golden-camera-epoch.log
+          if-no-files-found: error
+          retention-days: 30
