@@ -1,0 +1,101 @@
+name: Isolated YSL front sensor stock-DT compile check
+
+on:
+  push:
+    branches: [camera-front-stock-dt-test]
+    paths:
+      - 'patches/YSL_front_s5k3p8sp_stock_dt.patch'
+      - '.github/workflows/check-front-camera-stock-dt.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  dtbs:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout test patch and config
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout pinned 4.19 kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: kernel-src
+
+      - name: Install device-tree build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex m4 build-essential clang-13 clang++-13 lld-13 llvm-13 \
+            llvm-13-tools gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            libssl-dev libelf-dev libncurses-dev python3 rsync device-tree-compiler
+
+      - name: Apply only the front sensor DT candidate
+        working-directory: kernel-src
+        run: |
+          git apply --check ../build-config/patches/YSL_front_s5k3p8sp_stock_dt.patch
+          git apply ../build-config/patches/YSL_front_s5k3p8sp_stock_dt.patch
+          git diff --check
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/camera.dtsi")
+          s = p.read_text()
+          for sensor in ("ysl_s5k3p8sp_ofilm_i", "ysl_s5k3p8sp_sunny_ii"):
+              start = s.index(sensor)
+              block_start = s.rfind("qcom,eeprom@", 0, start)
+              block_end = s.index("\n\t};", start)
+              block = s[block_start:block_end]
+              assert "cam_vdig-supply" not in block, sensor
+              assert '"cam_vio", "cam_vana"' in block, sensor
+              assert "sensor_gpio_vdig" in block, sensor
+              assert "qcom,clock-rates = <19200000 0>;" in block, sensor
+          print("Both front EEPROM nodes match the stock 4.9 sensor power/clock description.")
+          PY
+
+      - name: Configure YSL kernel tree
+        working-directory: kernel-src
+        env:
+          LLVM_VER: "13"
+        run: |
+          mkdir -p out
+          cp ../build-config/running-4.19.config out/.config
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC=clang-13 LD=ld.lld-13 AR=llvm-ar-13 NM=llvm-nm-13 \
+            OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13 \
+            HOSTCC=clang-13 olddefconfig
+
+      - name: Compile device trees only
+        working-directory: kernel-src
+        run: |
+          make O=out ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- \
+            CC=clang-13 LD=ld.lld-13 AR=llvm-ar-13 NM=llvm-nm-13 \
+            OBJCOPY=llvm-objcopy-13 OBJDUMP=llvm-objdump-13 \
+            HOSTCC=clang-13 -j2 dtbs
+
+      - name: Verify YSL DTB contains both front sensor nodes
+        working-directory: kernel-src
+        run: |
+          mkdir -p front-camera-dtb-test
+          found=0
+          while IFS= read -r -d '' dtb; do
+            if grep -aq 'ysl_s5k3p8sp_ofilm_i' "$dtb" && grep -aq 'ysl_s5k3p8sp_sunny_ii' "$dtb"; then
+              cp "$dtb" front-camera-dtb-test/
+              echo "Verified: $dtb"
+              found=1
+            fi
+          done < <(find out/arch/arm64/boot/dts -type f -name '*.dtb' -print0)
+          test "$found" -eq 1
+
+      - name: Upload compiled YSL DTB
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-front-stock-DT-compiled
+          path: kernel-src/front-camera-dtb-test/*.dtb
+          if-no-files-found: error
+          retention-days: 14
