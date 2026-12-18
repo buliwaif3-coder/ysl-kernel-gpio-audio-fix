@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/build-vfe40-epoch-test.yml'
       - 'patches/YSL_4.19_vfe40_disable_epoch1_for_318_parity.patch'
+      - 'patches/YSL_SnadyV1_AW2013_LowBattery_SoftwareOnly.patch'
   workflow_dispatch:
 
 permissions:
