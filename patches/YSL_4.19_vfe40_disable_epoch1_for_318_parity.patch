@@ -5,7 +5,7 @@ diff --git a/drivers/media/platform/msm/camera_v2/isp/msm_isp40.c b/drivers/medi
  	uint16_t first_pixel, last_pixel, first_line, last_line;
 -	uint16_t epoch_line1;
  	struct msm_vfe_camif_cfg *camif_cfg = &pix_cfg->camif_cfg;
-@@ -1377,9 +1376,2 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
+@@ -1377,10 +1376,3 @@ static void msm_vfe40_cfg_camif(struct vfe_device *vfe_dev,
  	last_line = camif_cfg->last_line;
 -	epoch_line1 = camif_cfg->epoch_line1;
 -
