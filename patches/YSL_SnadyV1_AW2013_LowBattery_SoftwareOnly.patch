@@ -1,6 +1,6 @@
 --- a/techpack/xiaomi-msm8953/leds/leds-aw2013.c
 +++ b/techpack/xiaomi-msm8953/leds/leds-aw2013.c
-@@ -17,9 +17,11 @@
+@@ -17,8 +17,10 @@
  #include <linux/leds.h>
  #include <linux/module.h>
  #include <linux/mutex.h>
@@ -38,7 +38,7 @@
  		brightness = led->cdev.max_brightness;
  	aw2013_apply_brightness_locked(led, brightness);
  
-@@ -253,7 +257,7 @@ static void aw2013_led_blink_set(struct aw2013_led *led, unsigned long blinking)
+@@ -253,8 +257,8 @@ static void aw2013_led_blink_set(struct aw2013_led *led, unsigned long blinking)
  
  	led->blink_requested = !!blinking;
  	led->cdev.brightness = blinking ? led->cdev.max_brightness : 0;
@@ -48,7 +48,7 @@
  		aw2013_apply_brightness_locked(led, led->cdev.max_brightness);
  		return;
  	}
-@@ -301,48 +305,81 @@ static void aw2013_charger_work(struct work_struct *work)
+@@ -301,22 +305,39 @@ static void aw2013_charger_work(struct work_struct *work)
  {
 -	struct aw2013_led *led_array = container_of(work, struct aw2013_led,
 -						    charger_work);
@@ -95,7 +95,7 @@
  	for (i = 0; i < led_array->num_leds; i++) {
  		if (led_array[i].id == AW2013_CHARGER_LED_ID) {
  			charger_led = &led_array[i];
-@@ -351,22 +388,37 @@ static void aw2013_charger_work(struct work_struct *work)
+@@ -351,19 +388,36 @@ static void aw2013_charger_work(struct work_struct *work)
  	}
  
  	if (charger_led) {
@@ -157,7 +157,7 @@
  	led_array->psy_nb.notifier_call = aw2013_power_supply_changed;
  
  	ret = aw2013_power_init(led_array, true);
-@@ -632,7 +684,7 @@ static int aw2013_led_probe(struct i2c_client *client,
+@@ -632,6 +684,6 @@ static int aw2013_led_probe(struct i2c_client *client,
  		goto free_led_arry;
  	}
 -	schedule_work(&led_array->charger_work);
@@ -165,7 +165,7 @@
  
  	return 0;
  
-@@ -650,7 +702,7 @@ static int aw2013_led_remove(struct i2c_client *client)
+@@ -650,8 +702,8 @@ static int aw2013_led_remove(struct i2c_client *client)
  	int i, parsed_leds = led_array->num_leds;
  
  	power_supply_unreg_notifier(&led_array->psy_nb);
