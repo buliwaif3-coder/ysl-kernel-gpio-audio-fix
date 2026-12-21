@@ -1,0 +1,153 @@
+name: YSL Retrofit 10GB - Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      rr_zip_url:
+        description: "Direct HTTPS download URL for the original Resurrection Remix ZIP"
+        required: true
+        type: string
+      p56_dump_url:
+        description: "Direct HTTPS URL for the 1 MiB p56-head.bin dump"
+        required: true
+        type: string
+      p54_dump_url:
+        description: "Direct HTTPS URL for the 1 MiB p54-head.bin dump"
+        required: true
+        type: string
+      lineage_template_url:
+        description: "Optional direct HTTPS URL for lineage unsparse_super_empty.img"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Read-only Retrofit audit (no flashable ZIP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download inputs and inspect installer
+        env:
+          RR_ZIP_URL: ${{ inputs.rr_zip_url }}
+          P56_URL: ${{ inputs.p56_dump_url }}
+          P54_URL: ${{ inputs.p54_dump_url }}
+          LINEAGE_URL: ${{ inputs.lineage_template_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p audit/input audit/output
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, urllib.request, zipfile
+
+          out = pathlib.Path("audit")
+          inputs = {
+              "rr.zip": os.environ["RR_ZIP_URL"],
+              "p56-head.bin": os.environ["P56_URL"],
+              "p54-head.bin": os.environ["P54_URL"],
+          }
+          if os.environ.get("LINEAGE_URL"):
+              inputs["lineage_unsparse_super_empty.img"] = os.environ["LINEAGE_URL"]
+
+          def download(name, url):
+              if not url.startswith("https://"):
+                  raise SystemExit(f"Refusing non-HTTPS URL for {name}")
+              path = out / "input" / name
+              req = urllib.request.Request(url, headers={"User-Agent": "YSL-Retrofit-Audit/1.0"})
+              h = hashlib.sha256()
+              size = 0
+              with urllib.request.urlopen(req, timeout=60) as response, path.open("wb") as f:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      size += len(chunk)
+                      if name != "rr.zip" and size > 16 * 1024 * 1024:
+                          raise SystemExit(f"{name} exceeds 16 MiB safety limit")
+                      h.update(chunk)
+                      f.write(chunk)
+              return {"file": name, "bytes": size, "sha256": h.hexdigest()}
+
+          manifest = [download(n, u) for n, u in inputs.items()]
+          report = []
+          report.append("YSL Dynamic Retrofit audit — READ ONLY")
+          report.append("No partition images are written and no flashable ZIP is generated.")
+          report.append("")
+          report.append("INPUT FILES")
+          report.extend(f"- {x['file']}: {x['bytes']} bytes; SHA256 {x['sha256']}" for x in manifest)
+
+          for dump_name in ("p56-head.bin", "p54-head.bin"):
+              data = (out / "input" / dump_name).read_bytes()
+              report.append("")
+              report.append(f"{dump_name}: {len(data)} bytes")
+              for magic, label in ((b"gDla", "LP geometry magic"), (b"0PLA", "LP metadata header magic")):
+                  offsets = [m.start() for m in re.finditer(re.escape(magic), data)]
+                  report.append(f"  {label}: " + (", ".join(hex(x) for x in offsets) if offsets else "not found in this 1 MiB head dump"))
+
+          rr = out / "input" / "rr.zip"
+          if not zipfile.is_zipfile(rr):
+              raise SystemExit("RR input is not a readable ZIP archive")
+          with zipfile.ZipFile(rr) as z:
+              names = set(z.namelist())
+              wanted = [
+                  "dynamic_partitions_op_list",
+                  "unsparse_super_empty.img",
+                  "META-INF/com/google/android/updater-script",
+                  "META-INF/com/google/android/update-binary",
+                  "system.transfer.list",
+                  "system.new.dat.br",
+              ]
+              report.append("")
+              report.append("RR ZIP CONTENTS")
+              for name in wanted:
+                  matches = [i for i in z.infolist() if i.filename == name or i.filename.endswith("/" + name)]
+                  if matches:
+                      for item in matches:
+                          report.append(f"- {item.filename}: {item.file_size} bytes")
+                  else:
+                      report.append(f"- {name}: NOT FOUND")
+
+              op = next((n for n in z.namelist() if n.endswith("dynamic_partitions_op_list")), None)
+              if op:
+                  raw = z.read(op).decode("utf-8", "replace")
+                  report.append("")
+                  report.append("dynamic_partitions_op_list")
+                  report.append(raw[:20000])
+
+              script = next((n for n in z.namelist() if n.endswith("updater-script")), None)
+              if script:
+                  text = z.read(script).decode("utf-8", "replace")
+                  lines = text.splitlines()
+                  hits = [i for i, line in enumerate(lines) if "update_dynamic_partitions" in line or "block_image_update" in line or "map_partition" in line]
+                  report.append("")
+                  report.append("UPDATER SCRIPT — relevant context")
+                  shown = set()
+                  for i in hits:
+                      for j in range(max(0, i-2), min(len(lines), i+3)):
+                          if j not in shown:
+                              report.append(f"{j+1}: {lines[j]}")
+                              shown.add(j)
+
+              binary = next((n for n in z.namelist() if n.endswith("update-binary")), None)
+              if binary:
+                  report.append("")
+                  report.append(f"update-binary present: {binary}; {z.getinfo(binary).file_size} bytes")
+                  report.append("Binary implementation is not disassembled by this first audit workflow.")
+
+          (out / "output" / "audit-report.txt").write_text("\\n".join(report) + "\\n", encoding="utf-8")
+          (out / "output" / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+          print("\\n".join(report))
+          PY
+
+      - name: Upload audit report and small metadata inputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ysl-retrofit-audit
+          path: |
+            audit/output/
+            audit/input/p56-head.bin
+            audit/input/p54-head.bin
+            audit/input/lineage_unsparse_super_empty.img
+          if-no-files-found: warn
+          retention-days: 14
