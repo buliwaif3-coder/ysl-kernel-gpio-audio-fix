@@ -1,0 +1,33 @@
+name: Analyze YSL partition samples
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'p54-head.bin'
+      - 'p54-tail.bin'
+      - 'p56-head.bin'
+      - 'p56-tail.bin'
+      - 'scripts/analyze_partition_samples.py'
+      - '.github/workflows/analyze-ysl-partition-samples.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout samples
+        uses: actions/checkout@v4
+      - name: Analyze read-only samples
+        run: |
+          python3 scripts/analyze_partition_samples.py
+      - name: Upload forensic report
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-partition-sample-report
+          path: partition-sample-report.txt
+          if-no-files-found: error
+          retention-days: 30
