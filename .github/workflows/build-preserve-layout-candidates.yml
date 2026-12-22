@@ -35,10 +35,15 @@ jobs:
               rb'(block_image_update\(map_partition\("system"\), package_extract_file\("system.transfer.list"\), "system.new.dat.br", "system.patch.dat"\) \|\|\s*abort\("E1001: Failed to update system image\."\);)',
               re.M
           )
+          preflight_step = (
+              b'\\n\\n# Check resize2fs exists before any partition is modified.\\n'
+              b'ui_print("Checking recovery resize2fs support...");\\n'
+              b'assert(run_program("/sbin/resize2fs", "-V") == 0);'
+          )
           resize_step = (
-              b'\n\n# Best-effort ext4 growth to fill the existing system logical partition.\n'
-              b'ui_print("Attempting to expand ext4 system filesystem...");\n'
-              b'run_program("/sbin/resize2fs", map_partition("system"));'
+              b'\\n\\n# Expand ext4 only after all partition block updates and backup restore.\\n'
+              b'ui_print("Expanding ext4 system filesystem...");\\n'
+              b'assert(run_program("/sbin/resize2fs", map_partition("system")) == 0);'
           )
 
           for source, folder in [("Lineage.zip", "Lineage"), ("RR.ZIP", "RR")]:
@@ -58,11 +63,21 @@ jobs:
                               raise SystemExit(f"Expected exactly one metadata-reset call in {source}, got {count}")
                           if b'update_dynamic_partitions(' in data:
                               raise SystemExit(f"Unpatched metadata call remains in {source}")
-                          data, resize_count = system_update.subn(lambda m: m.group(1) + resize_step, data)
-                          if resize_count != 1:
-                              raise SystemExit(f"Expected exactly one system block update in {source}, got {resize_count}")
-                          if data.count(b'run_program("/sbin/resize2fs", map_partition("system"));') != 1:
-                              raise SystemExit(f"System resize command missing or duplicated in {source}")
+                          if data.count(b'block_image_update(map_partition("system")') != 1:
+                              raise SystemExit(f"Expected one system block update in {source}")
+                          data = data.replace(
+                              b'# --- Start patching dynamic partitions ---',
+                              preflight_step + b'\\n\\n# --- Start patching dynamic partitions ---',
+                              1
+                          )
+                          restore_line = b'run_program("/tmp/install/bin/backuptool.sh", "restore", map_partition("system"), "ext4");'
+                          if data.count(restore_line) != 1:
+                              raise SystemExit(f"Expected one system backup restore in {source}")
+                          data = data.replace(restore_line, restore_line + resize_step, 1)
+                          if data.count(b'assert(run_program("/sbin/resize2fs", "-V") == 0);') != 1:
+                              raise SystemExit(f"resize2fs preflight missing or duplicated in {source}")
+                          if data.count(b'assert(run_program("/sbin/resize2fs", map_partition("system")) == 0);') != 1:
+                              raise SystemExit(f"checked system resize missing or duplicated in {source}")
                       elif info.filename == op_name:
                           data = (
                               b"# DISABLED in preserve-layout candidate.\n"
@@ -74,7 +89,8 @@ jobs:
                   script = check.read(folder + "/updater-script")
                   ops = check.read(folder + "/dynamic_partitions_op_list")
                   assert b'update_dynamic_partitions(' not in script
-                  assert script.count(b'run_program("/sbin/resize2fs", map_partition("system"));') == 1
+                  assert script.count(b'assert(run_program("/sbin/resize2fs", "-V") == 0);') == 1
+                  assert script.count(b'assert(run_program("/sbin/resize2fs", map_partition("system")) == 0);') == 1
                   assert not any(line.strip() == b'remove_all_groups' for line in ops.splitlines())
                   assert check.testzip() is None
               print(f"{dest}: {dest.stat().st_size} bytes, sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
@@ -83,8 +99,8 @@ jobs:
 
           These archives contain selected installer files, not complete ROM packages.
           The updater-script skips update_dynamic_partitions(), preserving existing super metadata,
-          and attempts resize2fs on the system logical partition after the system block update.
-          resize2fs is best-effort: its presence and ext4 compatibility must be confirmed in recovery.
+          preflights /sbin/resize2fs before partition writes, then runs a checked ext4 resize after all partition updates and backup restore.
+          resize2fs presence is checked by the installer; actual ext4 compatibility and runtime behavior still require device validation.
 
           NOT approved for flashing: transfer-list writes, partition mapping, and filesystem
           growth have not been validated on-device. Never flash these fragment ZIPs.
