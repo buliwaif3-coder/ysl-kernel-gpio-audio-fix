@@ -1,0 +1,50 @@
+name: Inspect dynamic partition ROM ZIPs
+
+on:
+  push:
+    paths:
+      - "dynamic-partition-research/Lineage.zip"
+      - "dynamic-partition-research/RR.ZIP"
+      - ".github/workflows/inspect-dynamic-zips.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect ROM ZIP contents and installer files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          for spec in "Lineage.zip:Lineage" "RR.ZIP:RR"; do
+            zip="${spec%%:*}"
+            label="${spec##*:}"
+            file="dynamic-partition-research/$zip"
+            {
+              echo "===== $label : ARCHIVE INVENTORY ====="
+              unzip -l "$file"
+              echo
+              echo "===== $label : RELEVANT INSTALLER FILES ====="
+              while IFS= read -r entry; do
+                case "$entry" in
+                  META-INF/com/google/android/updater-script|META-INF/com/google/android/update-binary|dynamic_partitions_op_list|dynamic_partitions_op_list.*|unsparse_super_empty.img|META-INF/com/android/metadata|*.sh)
+                    echo
+                    echo "--- $entry ---"
+                    unzip -p "$file" "$entry" 2>/dev/null | head -c 200000 || true
+                    echo
+                    ;;
+                esac
+              done < <(unzip -Z1 "$file")
+            } > "report/$label-report.txt"
+          done
+          cat report/Lineage-report.txt report/RR-report.txt > report/combined-report.txt
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynamic-rom-zip-inspection
+          path: report/
+          retention-days: 7
