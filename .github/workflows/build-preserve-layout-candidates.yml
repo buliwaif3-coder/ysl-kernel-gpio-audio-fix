@@ -17,8 +17,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Patch installer metadata-reset call
-        shell: python
+        shell: bash
         run: |
+          python3 - <<'PY'
           import zipfile, pathlib, re, hashlib
 
           root = pathlib.Path("dynamic-partition-research")
@@ -81,6 +82,7 @@ jobs:
           Never flash these fragment ZIPs. They are for inspection and patch review only.
           """
           (out / "README-NOT-FLASHABLE.txt").write_text(note)
+          PY
       - name: Upload candidate ZIPs
         uses: actions/upload-artifact@v4
         with:
