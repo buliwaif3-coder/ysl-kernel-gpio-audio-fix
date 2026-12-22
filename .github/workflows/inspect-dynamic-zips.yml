@@ -28,13 +28,19 @@ jobs:
               echo "===== $label : ARCHIVE INVENTORY ====="
               unzip -l "$file"
               echo
-              echo "===== $label : RELEVANT INSTALLER FILES ====="
+              echo "===== $label : INSTALLER TEXT FILES ====="
               while IFS= read -r entry; do
                 case "$entry" in
-                  META-INF/com/google/android/updater-script|META-INF/com/google/android/update-binary|dynamic_partitions_op_list|dynamic_partitions_op_list.*|unsparse_super_empty.img|META-INF/com/android/metadata|*.sh)
+                  */updater-script|*/dynamic_partitions_op_list|*/system.transfer.list|*/system_ext.transfer.list|*/unsparse_super_empty.img|*/metadata)
                     echo
                     echo "--- $entry ---"
                     unzip -p "$file" "$entry" 2>/dev/null | head -c 200000 || true
+                    echo
+                    ;;
+                  */update-binary)
+                    echo
+                    echo "--- $entry : binary strings ---"
+                    unzip -p "$file" "$entry" | strings | grep -Ei 'dynamic|partition|map_partition|block_image|update_dynamic|super|resize|group|by-name|system_ext|vendor|product|odm' | head -n 250 || true
                     echo
                     ;;
                 esac
