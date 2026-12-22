@@ -1,0 +1,89 @@
+name: Build preserve-layout installer candidates
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "dynamic-partition-research/Lineage.zip"
+      - "dynamic-partition-research/RR.ZIP"
+      - ".github/workflows/build-preserve-layout-candidates.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch installer metadata-reset call
+        shell: python
+        run: |
+          import zipfile, pathlib, re, hashlib
+
+          root = pathlib.Path("dynamic-partition-research")
+          out = pathlib.Path("patched-candidates")
+          out.mkdir(exist_ok=True)
+
+          target = re.compile(
+              rb'^assert\(update_dynamic_partitions\(package_extract_file\("dynamic_partitions_op_list"\), package_extract_file\("unsparse_super_empty.img"\)\)\);$',
+              re.M
+          )
+          replacement = (
+              b'ui_print("PRESERVE-LAYOUT TEST: skipped update_dynamic_partitions; existing super metadata is retained.");'
+          )
+
+          for source, folder in [("Lineage.zip", "Lineage"), ("RR.ZIP", "RR")]:
+              src = root / source
+              dest = out / (folder + "-preserve-layout-CANDIDATE.zip")
+              with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dest, "w") as zout:
+                  names = zin.namelist()
+                  script_name = folder + "/updater-script"
+                  op_name = folder + "/dynamic_partitions_op_list"
+                  if script_name not in names or op_name not in names:
+                      raise SystemExit(f"Missing installer files in {source}")
+                  script_count = 0
+                  for info in zin.infolist():
+                      data = zin.read(info.filename)
+                      if info.filename == script_name:
+                          data, script_count = target.subn(replacement, data)
+                          if script_count != 1:
+                              raise SystemExit(f"Expected exactly one metadata-reset call in {source}, got {script_count}")
+                          if b'update_dynamic_partitions(' in data:
+                              raise SystemExit(f"Unpatched metadata call remains in {source}")
+                      elif info.filename == op_name:
+                          data = (
+                              b"# DISABLED in preserve-layout candidate.\n"
+                              b"# updater-script intentionally skips update_dynamic_partitions().\n"
+                              b"# Do not feed the original remove_all_groups operation list to recovery.\n"
+                          )
+                      zout.writestr(info, data)
+              with zipfile.ZipFile(dest, "r") as check:
+                  script = check.read(folder + "/updater-script")
+                  ops = check.read(folder + "/dynamic_partitions_op_list")
+                  assert b'update_dynamic_partitions(' not in script
+                  assert b'remove_all_groups' not in ops
+                  assert check.testzip() is None
+              print(f"{dest}: {dest.stat().st_size} bytes, sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
+
+          note = """NOT FLASHABLE — installer-fragment test candidates only.
+
+          These source archives contain only selected installer files, not complete ROM packages.
+          The patch replaces the updater-script call to update_dynamic_partitions() with a ui_print,
+          so the destructive remove_all_groups operation list is not executed. All transfer lists,
+          update-binary, and other entries are retained unchanged.
+
+          This is NOT yet approved for flashing. It has not been tested on-device. In particular:
+          - the target ROM's transfer-list writes and partition mapping must be validated;
+          - ext4 filesystem growth is not handled by this patch;
+          - the actual full ROM ZIP and recovery behavior still need a controlled validation.
+
+          Never flash these fragment ZIPs. They are for inspection and patch review only.
+          """
+          (out / "README-NOT-FLASHABLE.txt").write_text(note)
+      - name: Upload candidate ZIPs
+        uses: actions/upload-artifact@v4
+        with:
+          name: preserve-layout-installer-candidates-NOT-FLASHABLE
+          path: patched-candidates/
+          retention-days: 14
