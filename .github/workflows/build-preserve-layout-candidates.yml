@@ -27,17 +27,17 @@ jobs:
           out.mkdir(exist_ok=True)
 
           target = re.compile(
-              rb'^assert\\(update_dynamic_partitions\\(package_extract_file\\("dynamic_partitions_op_list"\\), package_extract_file\\("unsparse_super_empty.img"\\)\\)\\);$',
+              rb'^assert\(update_dynamic_partitions\(package_extract_file\("dynamic_partitions_op_list"\), package_extract_file\("unsparse_super_empty.img"\)\)\);$',
               re.M
           )
           replacement = b'ui_print("PRESERVE-LAYOUT: existing super metadata is retained; dynamic partition reset skipped.");'
           system_update = re.compile(
-              rb'(block_image_update\\(map_partition\\("system"\\), package_extract_file\\("system.transfer.list"\\), "system.new.dat.br", "system.patch.dat"\\) \\|\\|\\s*abort\\("E1001: Failed to update system image\\."\\);)',
+              rb'(block_image_update\(map_partition\("system"\), package_extract_file\("system.transfer.list"\), "system.new.dat.br", "system.patch.dat"\) \|\|\s*abort\("E1001: Failed to update system image\."\);)',
               re.M
           )
           resize_step = (
-              b'\\n\\n# Best-effort ext4 growth to fill the existing system logical partition.\\n'
-              b'ui_print("Attempting to expand ext4 system filesystem...");\\n'
+              b'\n\n# Best-effort ext4 growth to fill the existing system logical partition.\n'
+              b'ui_print("Attempting to expand ext4 system filesystem...");\n'
               b'run_program("/sbin/resize2fs", map_partition("system"));'
           )
 
@@ -65,9 +65,9 @@ jobs:
                               raise SystemExit(f"System resize command missing or duplicated in {source}")
                       elif info.filename == op_name:
                           data = (
-                              b"# DISABLED in preserve-layout candidate.\\n"
-                              b"# updater-script skips update_dynamic_partitions().\\n"
-                              b"# Original remove_all_groups operations are not executed.\\n"
+                              b"# DISABLED in preserve-layout candidate.\n"
+                              b"# updater-script skips update_dynamic_partitions().\n"
+                              b"# Original remove_all_groups operations are not executed.\n"
                           )
                       zout.writestr(info, data)
               with zipfile.ZipFile(dest, "r") as check:
