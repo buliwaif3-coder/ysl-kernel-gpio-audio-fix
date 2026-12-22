@@ -36,13 +36,13 @@ jobs:
               re.M
           )
           preflight_step = (
-              b'\\n\\n# Check resize2fs exists before any partition is modified.\\n'
-              b'ui_print("Checking recovery resize2fs support...");\\n'
+              b'\n\n# Check resize2fs exists before any partition is modified.\n'
+              b'ui_print("Checking recovery resize2fs support...");\n'
               b'assert(run_program("/sbin/resize2fs", "-V") == 0);'
           )
           resize_step = (
-              b'\\n\\n# Expand ext4 only after all partition block updates and backup restore.\\n'
-              b'ui_print("Expanding ext4 system filesystem...");\\n'
+              b'\n\n# Expand ext4 only after all partition block updates and backup restore.\n'
+              b'ui_print("Expanding ext4 system filesystem...");\n'
               b'assert(run_program("/sbin/resize2fs", map_partition("system")) == 0);'
           )
 
@@ -67,7 +67,7 @@ jobs:
                               raise SystemExit(f"Expected one system block update in {source}")
                           data = data.replace(
                               b'# --- Start patching dynamic partitions ---',
-                              preflight_step + b'\\n\\n# --- Start patching dynamic partitions ---',
+                              preflight_step + b'\n\n# --- Start patching dynamic partitions ---',
                               1
                           )
                           restore_line = b'run_program("/tmp/install/bin/backuptool.sh", "restore", map_partition("system"), "ext4");'
