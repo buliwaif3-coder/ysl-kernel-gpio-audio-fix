@@ -62,7 +62,32 @@ jobs:
                   script = check.read(folder + "/updater-script")
                   ops = check.read(folder + "/dynamic_partitions_op_list")
                   assert b'update_dynamic_partitions(' not in script
-                  assert b'remove_all_groups' not in ops
+                  assert re.search(rb'(?m)^\\s*remove_all_groups\\s*
+                  assert check.testzip() is None
+              print(f"{dest}: {dest.stat().st_size} bytes, sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
+
+          note = """NOT FLASHABLE — installer-fragment test candidates only.
+
+          These source archives contain only selected installer files, not complete ROM packages.
+          The patch replaces the updater-script call to update_dynamic_partitions() with a ui_print,
+          so the destructive remove_all_groups operation list is not executed. All transfer lists,
+          update-binary, and other entries are retained unchanged.
+
+          This is NOT yet approved for flashing. It has not been tested on-device. In particular:
+          - the target ROM's transfer-list writes and partition mapping must be validated;
+          - ext4 filesystem growth is not handled by this patch;
+          - the actual full ROM ZIP and recovery behavior still need a controlled validation.
+
+          Never flash these fragment ZIPs. They are for inspection and patch review only.
+          """
+          (out / "README-NOT-FLASHABLE.txt").write_text(note)
+      - name: Upload candidate ZIPs
+        uses: actions/upload-artifact@v4
+        with:
+          name: preserve-layout-installer-candidates-NOT-FLASHABLE
+          path: patched-candidates/
+          retention-days: 14
+, ops) is None
                   assert check.testzip() is None
               print(f"{dest}: {dest.stat().st_size} bytes, sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
 
