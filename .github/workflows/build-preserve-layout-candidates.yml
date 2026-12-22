@@ -27,8 +27,8 @@ jobs:
           out.mkdir(exist_ok=True)
 
           target = re.compile(
-              rb'^assert\(update_dynamic_partitions\(package_extract_file\("dynamic_partitions_op_list"\), package_extract_file\("unsparse_super_empty.img"\)\)\);$',
-              re.M
+              rb'assert\s*\(\s*update_dynamic_partitions\s*\(\s*package_extract_file\("dynamic_partitions_op_list"\)\s*,\s*package_extract_file\("unsparse_super_empty.img"\)\s*\)\s*\)\s*;',
+              re.M | re.S
           )
           replacement = b'ui_print("PRESERVE-LAYOUT: existing super metadata is retained; dynamic partition reset skipped.");'
           system_update = re.compile(
