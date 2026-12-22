@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Patch installer metadata-reset call
+      - name: Patch installer metadata reset and add system ext4 growth
         shell: bash
         run: |
           python3 - <<'PY'
@@ -27,14 +27,23 @@ jobs:
           out.mkdir(exist_ok=True)
 
           target = re.compile(
-              rb'^assert\(update_dynamic_partitions\(package_extract_file\("dynamic_partitions_op_list"\), package_extract_file\("unsparse_super_empty.img"\)\)\);$',
+              rb'^assert\\(update_dynamic_partitions\\(package_extract_file\\("dynamic_partitions_op_list"\\), package_extract_file\\("unsparse_super_empty.img"\\)\\)\\);$',
               re.M
           )
-          replacement = b'ui_print("PRESERVE-LAYOUT TEST: skipped update_dynamic_partitions; existing super metadata is retained.");'
+          replacement = b'ui_print("PRESERVE-LAYOUT: existing super metadata is retained; dynamic partition reset skipped.");'
+          system_update = re.compile(
+              rb'(block_image_update\\(map_partition\\("system"\\), package_extract_file\\("system.transfer.list"\\), "system.new.dat.br", "system.patch.dat"\\) \\|\\|\\s*abort\\("E1001: Failed to update system image\\."\\);)',
+              re.M
+          )
+          resize_step = (
+              b'\\n\\n# Best-effort ext4 growth to fill the existing system logical partition.\\n'
+              b'ui_print("Attempting to expand ext4 system filesystem...");\\n'
+              b'run_program("/sbin/resize2fs", map_partition("system"));'
+          )
 
           for source, folder in [("Lineage.zip", "Lineage"), ("RR.ZIP", "RR")]:
               src = root / source
-              dest = out / (folder + "-preserve-layout-CANDIDATE.zip")
+              dest = out / (folder + "-preserve-layout-resize-CANDIDATE.zip")
               with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dest, "w") as zout:
                   names = zin.namelist()
                   script_name = folder + "/updater-script"
@@ -49,17 +58,23 @@ jobs:
                               raise SystemExit(f"Expected exactly one metadata-reset call in {source}, got {count}")
                           if b'update_dynamic_partitions(' in data:
                               raise SystemExit(f"Unpatched metadata call remains in {source}")
+                          data, resize_count = system_update.subn(lambda m: m.group(1) + resize_step, data)
+                          if resize_count != 1:
+                              raise SystemExit(f"Expected exactly one system block update in {source}, got {resize_count}")
+                          if data.count(b'run_program("/sbin/resize2fs", map_partition("system"));') != 1:
+                              raise SystemExit(f"System resize command missing or duplicated in {source}")
                       elif info.filename == op_name:
                           data = (
-                              b"# DISABLED in preserve-layout candidate.\n"
-                              b"# updater-script skips update_dynamic_partitions().\n"
-                              b"# Original remove_all_groups operations are not executed.\n"
+                              b"# DISABLED in preserve-layout candidate.\\n"
+                              b"# updater-script skips update_dynamic_partitions().\\n"
+                              b"# Original remove_all_groups operations are not executed.\\n"
                           )
                       zout.writestr(info, data)
               with zipfile.ZipFile(dest, "r") as check:
                   script = check.read(folder + "/updater-script")
                   ops = check.read(folder + "/dynamic_partitions_op_list")
                   assert b'update_dynamic_partitions(' not in script
+                  assert script.count(b'run_program("/sbin/resize2fs", map_partition("system"));') == 1
                   assert not any(line.strip() == b'remove_all_groups' for line in ops.splitlines())
                   assert check.testzip() is None
               print(f"{dest}: {dest.stat().st_size} bytes, sha256={hashlib.sha256(dest.read_bytes()).hexdigest()}")
@@ -67,9 +82,9 @@ jobs:
           note = """NOT FLASHABLE — installer-fragment test candidates only.
 
           These archives contain selected installer files, not complete ROM packages.
-          The updater-script call to update_dynamic_partitions() is replaced with ui_print,
-          so the destructive dynamic partition operation list is not executed. Other entries
-          are retained unchanged.
+          The updater-script skips update_dynamic_partitions(), preserving existing super metadata,
+          and attempts resize2fs on the system logical partition after the system block update.
+          resize2fs is best-effort: its presence and ext4 compatibility must be confirmed in recovery.
 
           NOT approved for flashing: transfer-list writes, partition mapping, and filesystem
           growth have not been validated on-device. Never flash these fragment ZIPs.
@@ -79,6 +94,6 @@ jobs:
       - name: Upload candidate ZIPs
         uses: actions/upload-artifact@v4
         with:
-          name: preserve-layout-installer-candidates-NOT-FLASHABLE
+          name: preserve-layout-with-resize-candidates-NOT-FLASHABLE
           path: patched-candidates/
           retention-days: 14
