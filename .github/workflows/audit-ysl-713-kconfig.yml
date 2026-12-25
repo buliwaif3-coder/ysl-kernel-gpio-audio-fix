@@ -1,0 +1,161 @@
+name: Audit YSL Linux 7.1.3 Kconfig (NO KERNEL BUILD)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Install audit tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bc bison flex build-essential libncurses-dev python3 unzip curl ca-certificates
+
+      - name: Download and verify exact source archive
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/linux-7.1.3-main.zip" -o linux-7.1.3-main.zip
+          echo "e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d  linux-7.1.3-main.zip" | sha256sum -c -
+          mkdir source
+          unzip -q linux-7.1.3-main.zip -d source
+          SRC="$GITHUB_WORKSPACE/source/linux-7.1.3-main"
+          test -s "$SRC/arch/arm64/configs/msm8953.config"
+          test -s "$SRC/arch/arm64/configs/xiaomi-ysl.config"
+          test -s "$SRC/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts"
+          printf '%s\n' "Source archive verified" > audit-summary.txt
+
+      - name: Audit Kconfig definitions and resolve configuration only
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/source/linux-7.1.3-main"
+          OUT="$GITHUB_WORKSPACE/out-audit"
+          mkdir -p "$OUT"
+          cat > radio.fragment <<'EOF'
+          CONFIG_QCOM_SMEM=y
+          CONFIG_QCOM_SMD_RPM=y
+          CONFIG_QCOM_QMI_HELPERS=y
+          CONFIG_QRTR=y
+          CONFIG_QRTR_SMD=y
+          CONFIG_QRTR_TUN=y
+          CONFIG_RPMSG=y
+          CONFIG_RPMSG_QCOM_SMD=y
+          CONFIG_RPMSG_QCOM_GLINK=y
+          CONFIG_RPMSG_QCOM_GLINK_SMEM=y
+          CONFIG_REMOTEPROC=y
+          CONFIG_QCOM_Q6V5_COMMON=y
+          CONFIG_QCOM_Q6V5_MSS=y
+          CONFIG_QCOM_SMP2P=y
+          CONFIG_QCOM_SMEM_STATE=y
+          CONFIG_QCOM_SYSMON=y
+          CONFIG_INTERCONNECT=y
+          CONFIG_RMNET=y
+          CONFIG_QCOM_IPA=y
+          CONFIG_ANDROID_BINDER_IPC=y
+          CONFIG_ANDROID_BINDERFS=y
+          EOF
+
+          make -C "$SRC" O="$OUT" ARCH=arm64 defconfig
+          "$SRC/scripts/kconfig/merge_config.sh" -m -O "$OUT" "$OUT/.config" \
+            "$SRC/arch/arm64/configs/msm8953.config" \
+            "$SRC/arch/arm64/configs/xiaomi-ysl.config" radio.fragment
+          for sym in MODULES DEVTMPFS DEVTMPFS_MOUNT \
+            DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED \
+            SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
+            VIDEO_DEV VIDEO_QCOM_CAMSS LEDS_AW2013 BT_QCOMSMD \
+            QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS \
+            QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD \
+            QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS \
+            QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS \
+            TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C; do
+            "$SRC/scripts/config" --file "$OUT/.config" --enable "$sym"
+          done
+          "$SRC/scripts/config" --file "$OUT/.config" --set-str LOCALVERSION "-ysl-713-device"
+          "$SRC/scripts/config" --file "$OUT/.config" --disable LOCALVERSION_AUTO
+          make -C "$SRC" O="$OUT" ARCH=arm64 olddefconfig
+          cp "$OUT/.config" resolved.config
+
+          python3 - <<'PY'
+          import pathlib, re
+          src = pathlib.Path("source/linux-7.1.3-main")
+          out = pathlib.Path("kconfig-symbol-audit.txt")
+          symbols = """ARCH_QCOM MODULES DEVTMPFS DEVTMPFS_MOUNT PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 VIDEO_DEV VIDEO_QCOM_CAMSS LEDS_AW2013 BT_QCOMSMD QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C""".split()
+          files = list(src.rglob("Kconfig")) + list(src.rglob("Kconfig.*"))
+          definitions = {}
+          for f in files:
+              try: lines=f.read_text(errors="replace").splitlines()
+              except OSError: continue
+              for i,line in enumerate(lines):
+                  m=re.match(r"\\s*(?:menu)?config\\s+([A-Z0-9_]+)\\s*$", line)
+                  if m: definitions.setdefault(m.group(1), []).append((f,i,lines))
+          cfg={}
+          for line in pathlib.Path("resolved.config").read_text(errors="replace").splitlines():
+              m=re.match(r"(?:CONFIG_([A-Z0-9_]+)=(.*)|# CONFIG_([A-Z0-9_]+) is not set)",line)
+              if m: cfg[m.group(1) or m.group(3)] = m.group(2) or "n"
+          with out.open("w") as w:
+              for s in symbols:
+                  w.write(f"\\n===== {s}: defined={s in definitions}, resolved={cfg.get(s,'<absent>')} =====\\n")
+                  for f,i,lines in definitions.get(s,[]):
+                      lo=max(0,i-2); hi=min(len(lines),i+22)
+                      w.write(f"--- {f.relative_to(src)}:{i+1} ---\\n")
+                      w.write("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi))+"\\n")
+          PY
+          {
+            echo "=== Resolved critical symbols ==="
+            grep -E '^(CONFIG_(ARCH_QCOM|MODULES|DEVTMPFS|DEVTMPFS_MOUNT|PINCTRL_MSM8953|MSM_GCC_8953|MMC_SDHCI_MSM|DRM|DRM_MSM|DRM_PANEL_MSM8953_GENERATED|SND_SOC|SND_SOC_QCOM|SND_SOC_QDSP6|VIDEO_DEV|VIDEO_QCOM_CAMSS|LEDS_AW2013|BT_QCOMSMD|QCOM_WCNSS_CTRL|QCOM_WCNSS_PIL|QCOM_QMI_HELPERS|QRTR|QRTR_SMD|RPMSG|RPMSG_QCOM_SMD|QCOM_APR|QCOM_Q6V5_COMMON|QCOM_Q6V5_MSS|QCOM_FASTRPC|QCOM_IPA|PHY_QCOM_USB_HS|TOUCHSCREEN_EDT_FT5X06|BMI160|BMI160_I2C))=' resolved.config || true
+            echo "=== Kconfig symbol definitions and dependency context ==="
+            cat kconfig-symbol-audit.txt
+            echo "=== Source fragment symbols not defined in any Kconfig ==="
+            python3 - <<'PY'
+          import pathlib,re
+          src=pathlib.Path("source/linux-7.1.3-main")
+          defs=set()
+          for f in list(src.rglob("Kconfig"))+list(src.rglob("Kconfig.*")):
+              try: lines=f.read_text(errors="replace").splitlines()
+              except OSError: continue
+              for l in lines:
+                  m=re.match(r"\\s*(?:menu)?config\\s+([A-Z0-9_]+)\\s*$",l)
+                  if m: defs.add(m.group(1))
+          for f in [src/"arch/arm64/configs/msm8953.config",src/"arch/arm64/configs/xiaomi-ysl.config",pathlib.Path("radio.fragment")]:
+              for s in sorted(set(re.findall(r"CONFIG_([A-Z0-9_]+)",f.read_text(errors="replace")))-defs):
+                  print(f"{f}: CONFIG_{s} has no Kconfig definition")
+          PY
+          } | tee audit-report.txt
+
+      - name: Audit YSL DTS include closure and critical nodes
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/source/linux-7.1.3-main"
+          DTS="$SRC/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts"
+          {
+            echo "=== DTS includes ==="
+            grep -nE '^#include|^#define' "$DTS" || true
+            echo "=== Critical YSL hardware declarations ==="
+            grep -niE 'compatible|model|memory|reserved-memory|chosen|bootargs|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound_card|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|interconnect' "$DTS" || true
+            echo "=== Referenced include files ==="
+            python3 - "$DTS" <<'PY'
+          import pathlib,re,sys
+          d=pathlib.Path(sys.argv[1])
+          roots=[d.parent,d.parent.parent]
+          for inc in re.findall(r'^#include\\s+"([^"]+)"',d.read_text(errors="replace"),re.M):
+              found=[(r/inc).resolve() for r in roots if (r/inc).exists()]
+              print(f"{inc}: {found[0] if found else 'NOT FOUND in DTS include roots'}")
+          PY
+          } | tee dts-audit.txt
+
+      - name: Upload audit-only report (no kernel compilation)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-7.1.3-KCONFIG-DTS-AUDIT-NO-COMPILE
+          path: |
+            audit-summary.txt
+            audit-report.txt
+            kconfig-symbol-audit.txt
+            resolved.config
+            dts-audit.txt
+          if-no-files-found: error
+          retention-days: 30
