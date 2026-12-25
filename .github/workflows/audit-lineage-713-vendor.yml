@@ -185,7 +185,7 @@ jobs:
           set -euo pipefail
           curl -fL --retry 3 -o boot.img "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/boot.img"
           curl -fL --retry 3 -o recovery.img "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/recovery.img"
-          curl -fL --retry 3 -o update-binary "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/update-binary"
+          curl -fL --retry 3 -H "Accept: application/octet-stream" -H "X-GitHub-Api-Version: 2022-11-28" -o update-binary "https://api.github.com/repos/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/assets/940630750"
           echo "9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a  boot.img" | sha256sum -c -
           echo "43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e  recovery.img" | sha256sum -c -
           {
@@ -276,6 +276,19 @@ jobs:
               for payload in payloads:
                   for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
                       print(name + "_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
+              for match in re.finditer(rb"Linux version [^\\x00\\n]{1,180}", b):
+                  print(name + "_WHOLE_IMAGE_KERNEL_STRING_OFFSET=" + str(match.start()) + " " + match.group(0).decode("ascii", "replace"))
+              arm64_offsets = [m.start() for m in re.finditer(re.escape(b"ARM\\x64"), b)]
+              print(f"{name}: arm64_image_magic_offsets={arm64_offsets[:40]} count={len(arm64_offsets)}")
+              gzip_offsets = [m.start() for m in re.finditer(b"\\x1f\\x8b\\x08", b)]
+              print(f"{name}: gzip_stream_offsets={gzip_offsets[:40]} count={len(gzip_offsets)}")
+              for offset in gzip_offsets:
+                  try:
+                      payload = gzip.decompress(b[offset:])
+                      for match in re.finditer(rb"Linux version [^\\x00\\n]{1,180}", payload):
+                          print(name + "_APPENDED_GZIP_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
+                  except Exception:
+                      pass
           PY
             for name in boot recovery; do
               echo "=== $name extracted payload types ==="
