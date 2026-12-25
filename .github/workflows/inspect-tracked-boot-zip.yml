@@ -39,6 +39,7 @@ jobs:
                       p=u(36); ks=u(8); rs=u(16)
                       if p in (2048,4096,8192,16384):
                           k=data[p:p+ks]
+                          Path("boot-kernel.bin").write_bytes(k)
                           ro=p+((ks+p-1)//p)*p
                           ram=data[ro:ro+rs]
                           print("kernel_payload",len(k),hashlib.sha256(k).hexdigest(),k[:24].hex())
@@ -52,6 +53,28 @@ jobs:
                   if low.endswith((".img",".bin")):
                       for m in re.finditer(rb"Linux version [^\\x00\\n]{1,180}|lk2nd-msm8953|lk2nd_init\\(\\)",data):
                           print("IMAGE_STRING",m.group(0)[:200])
+          PY
+          echo "=== Extracted kernel binary format ===" | tee -a boot-zip-audit.txt
+          file boot-kernel.bin | tee -a boot-zip-audit.txt
+          echo "=== Embedded kernel identity strings ===" | tee -a boot-zip-audit.txt
+          strings -a boot-kernel.bin | grep -Ei 'Linux version|7\\.1\\.3|4\\.19\\.|4\\.9\\.|lk2nd|gcc version|clang version|CONFIG_LOCALVERSION' | head -100 | tee -a boot-zip-audit.txt || true
+          echo "=== Compression signatures inside kernel payload ===" | tee -a boot-zip-audit.txt
+          python3 - <<'PY' | tee -a boot-zip-audit.txt
+          import gzip, hashlib, re, zlib
+          from pathlib import Path
+          b=Path("boot-kernel.bin").read_bytes()
+          for magic in (b"\\x1f\\x8b\\x08", b"\\xfd7zXZ\\x00", b"\\x28\\xb5\\x2f\\xfd"):
+              offsets=[m.start() for m in re.finditer(re.escape(magic),b)]
+              print("magic",magic.hex(),"offsets",offsets[:30],"count",len(offsets))
+              for off in offsets[:20]:
+                  try:
+                      d=gzip.decompress(b[off:]) if magic.startswith(b"\\x1f") else zlib.decompress(b[off:])
+                      print("decompressed",off,len(d),hashlib.sha256(d).hexdigest())
+                      for m in re.finditer(rb"Linux version [^\\x00\\n]{1,180}",d):
+                          print("DECOMPRESSED_KERNEL_VERSION",m.group(0).decode("ascii","replace"))
+                      print("identity_strings", [x.decode("ascii","replace") for x in re.findall(rb"(?:Linux version|lk2nd|7\\.1\\.3|4\\.19\\.)[^\\x00\\n]{0,100}",d)[:30]])
+                  except Exception:
+                      pass
           PY
           cat boot-zip-audit.txt
       - name: Upload audit
