@@ -105,6 +105,7 @@ jobs:
       - name: Summarize paired mainline vendor modules, API and UCM
         run: |
           set -euo pipefail
+          mkdir -p audit/hal
           {
             echo "=== Vendor build/API properties ==="
             find vendor_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\.(vendor\.build\.version\.sdk|vndk\.version|vendor\.api_level|product\.first_api_level|build\.version\.release|build\.version\.sdk|product\.device|product\.vendor\.device)|ro\.vendor\.build\.fingerprint)=' {} \; 2>/dev/null || true
