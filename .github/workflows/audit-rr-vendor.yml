@@ -30,15 +30,31 @@ jobs:
           python3 sdat2img/sdat2img.py vendor.transfer.list vendor.new.dat vendor_rr.img
           file vendor_rr.img
           ls -lh vendor_rr.img
+      - name: Build current upstream EROFS tools
+        run: |
+          sudo apt-get install -y autoconf automake libtool pkg-config liblz4-dev liblzma-dev libzstd-dev libselinux1-dev uuid-dev
+          git clone --depth 1 https://github.com/erofs/erofs-utils.git erofs-utils
+          cd erofs-utils
+          ./autogen.sh
+          ./configure --enable-lz4 --enable-lzma --enable-zstd
+          make -j"$(nproc)"
+          sudo make install
+          sudo ldconfig
+          fsck.erofs --version || true
+          dump.erofs --help || true
       - name: Inspect filesystem and collect vendor modules
         run: |
           set -e
           mkdir -p audit vendor_extract
           blkid -p vendor_rr.img | tee audit/filesystem.txt || true
           file vendor_rr.img | tee -a audit/filesystem.txt
+          sha256sum vendor_rr.img | tee audit/vendor-image-sha256.txt
+          stat -c 'image_bytes=%s' vendor_rr.img | tee audit/vendor-image-size.txt
           if grep -qi 'TYPE="erofs"' audit/filesystem.txt || grep -qi 'EROFS filesystem' audit/filesystem.txt; then
-            echo "Filesystem detected as EROFS; extracting with fsck.erofs" | tee audit/detection.txt
-            fsck.erofs --extract=vendor_extract vendor_rr.img 2>&1 | tee audit/erofs-extract.txt
+            echo "Filesystem detected as EROFS; using current upstream erofs-utils" | tee audit/detection.txt
+            fsck.erofs --extract=vendor_extract vendor_rr.img > audit/erofs-extract.txt 2>&1 || true
+            dump.erofs -s vendor_rr.img > audit/erofs-superblock.txt 2>&1 || true
+            dump.erofs -e vendor_rr.img > audit/erofs-inodes.txt 2>&1 || true
           elif grep -qi 'TYPE="ext4"' audit/filesystem.txt; then
             echo "Filesystem detected as ext4; extracting with debugfs" | tee audit/detection.txt
             debugfs -R 'stats' vendor_rr.img > audit/ext4-stats.txt 2>&1
@@ -49,18 +65,21 @@ jobs:
           fi
           find vendor_extract -type f | sort > audit/all-files.txt
           find vendor_extract -type f -name '*.ko' | sort > audit/modules-list.txt
-          find vendor_extract -type d | grep -E 'modules|firmware' | sort > audit/module-directories.txt || true
+          find vendor_extract -type d | grep -Ei 'modules|firmware' | sort > audit/module-directories.txt || true
           while IFS= read -r f; do
             [ -n "$f" ] || continue
-            printf '\n### %s\n' "$f" >> audit/module-vermagic.txt
-            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\.19\.|7\.1\.' >> audit/module-vermagic.txt || true
+            printf '\\n### %s\\n' "$f" >> audit/module-vermagic.txt
+            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\\.19\\.|7\\.1\\.' >> audit/module-vermagic.txt || true
           done < audit/modules-list.txt
           echo "=== Filesystem ==="; cat audit/filesystem.txt
           echo "=== Detection ==="; cat audit/detection.txt
           echo "=== Module paths ==="; cat audit/modules-list.txt
           echo "=== Module vermagic ==="; cat audit/module-vermagic.txt || true
           echo "=== Module directory candidates ==="; cat audit/module-directories.txt || true
-          echo "=== Vendor file inventory ==="; grep -Ei '/(lib/modules|vendor/lib/modules|firmware)/|\.ko$' audit/all-files.txt | head -300 || true
+          echo "=== Vendor file inventory ==="; grep -Ei '/(lib/modules|vendor/lib/modules|firmware)/|\\.ko$' audit/all-files.txt | head -300 || true
+          echo "=== EROFS extraction diagnostics ==="; cat audit/erofs-extract.txt 2>/dev/null || true
+          echo "=== EROFS superblock ==="; cat audit/erofs-superblock.txt 2>/dev/null || true
+          echo "=== EROFS inode dump ==="; head -300 audit/erofs-inodes.txt 2>/dev/null || true
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
         with:
