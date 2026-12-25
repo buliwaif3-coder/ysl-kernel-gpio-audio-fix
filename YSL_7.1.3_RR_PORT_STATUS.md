@@ -56,6 +56,18 @@ This is intentional. A successful kernel compile without these interfaces would 
 - Audit the vendor's Qualcomm USB diagnostic/GSI functions and RMNET/netmgr expectations. ADB FunctionFS is covered, but vendor init also asks for Qualcomm-specific USB functions.
 - Port or otherwise supply the four legacy ABI groups above, then run compile-only validation, package verification, and only later consider a device test.
 
+## Paired LineageOS 24 mainline vendor alternative
+
+The LineageOS 24 vendor asset is a different, mainline-oriented stack:
+
+- Its kernel modules report vermagic `7.1.3-msm8953+` (including YSL ILI9881C panel, S5K2XX camera sensor, AW2013, QDSP6/voice, AW8738, WCNSS and IPA modules).
+- It uses generic `audio.primary.default.so`, `gralloc.default.so` and `mapper.minigbm_upstream.so`, not RR's proprietary MSM8953 audio/gralloc/HWC/camera HAL set.
+- Its vendor build API and first API level are 37.
+- The YSL UCM profile exists at `etc/alsa/ucm2/conf.d/xiaomi-ysl/xiaomi-ysl.conf` and selects the Xiaomi/mido HiFi profile, which includes speaker and QDSP6 voice routing controls.
+- The original vendor image is a 512 MiB ext4 filesystem. A CI-only shrink test successfully reduced a copy to exactly 240,046,080 bytes (the existing YSL logical vendor partition size), then passed `e2fsck -fn`. This means the paired vendor can fit without enlarging the current logical vendor partition. The candidate image is kept as a non-flashable audit artifact only.
+
+This is an alternative stack, not a drop-in replacement proven for RR. RR's system-side VINTF/HAL expectations have not been checked against the mainline vendor, and the mainline vendor does not carry RR's proprietary camera/HWC/audio HALs. Do not flash it into RR until the system-side compatibility and the exact boot image/kernel release are verified. Its modules require the kernel release `7.1.3-msm8953+`; the RR-port workflow's diagnostic `-ysl-713-device` localversion is intentionally not suitable for this vendor.
+
 ## Current decision
 
 **Do not compile or flash the full RR/4.19-vendor target yet.** The device-specific panel, sensor, audio machine, AW8738 and charger/fuel-gauge options have been corrected in the planned config, but the proprietary graphics/camera ABI blockers remain real and are guarded against.
