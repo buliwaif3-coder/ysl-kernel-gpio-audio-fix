@@ -180,6 +180,46 @@ jobs:
             awk 'NR>4 {op=$1; count[op]++} END {for (op in count) print op,count[op]}' system.transfer.list | sort
           } | tee audit/hal/lineage-installer-and-partition-audit.txt
 
+      - name: Verify paired boot image and installer binary
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o boot.img "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/boot.img"
+          curl -fL --retry 3 -o update-binary "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/update-binary"
+          echo "=== Paired boot image SHA-256 ==="
+          echo "9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a  boot.img" | sha256sum -c -
+          {
+            echo "=== Boot header and kernel release extraction ==="
+            python3 - <<'PY'
+          import gzip, re, struct
+          from pathlib import Path
+          b = Path("boot.img").read_bytes()
+          if b[:8] != b"ANDROID!":
+              raise SystemExit("Unexpected boot image magic")
+          kernel_size = struct.unpack_from("<I", b, 8)[0]
+          page_size = struct.unpack_from("<I", b, 36)[0]
+          if page_size not in (2048, 4096, 8192, 16384):
+              page_size = 4096
+          kernel = b[page_size:page_size + kernel_size]
+          print(f"boot_bytes={len(b)}")
+          print(f"kernel_bytes={kernel_size}")
+          print(f"page_size={page_size}")
+          print(f"kernel_prefix={kernel[:16].hex()}")
+          payloads = [kernel]
+          for m in re.finditer(b"\x1f\x8b\x08", kernel):
+              try:
+                  payloads.append(gzip.decompress(kernel[m.start():]))
+              except Exception:
+                  pass
+          for payload in payloads:
+              for match in re.finditer(rb"Linux version [^\x00\\n]{1,180}", payload):
+                  print("KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
+          PY
+            echo "=== Update-binary dynamic partition support strings ==="
+            strings -a update-binary | grep -Ei 'dynamic|retrofit|super|mapper|by-name|block_image_update|cust|system' | sort -u | head -200 || true
+            echo "=== Update-binary SHA-256 ==="
+            sha256sum update-binary
+          } | tee audit/hal/lineage-boot-and-update-binary-audit.txt
+
       - name: Upload 240MB resized vendor candidate (NOT FLASHABLE)
         if: hashFiles('vendor-240mb-fit.ok') != ''
         uses: actions/upload-artifact@v4
@@ -290,6 +330,7 @@ jobs:
           cat audit/hal/vendor-mainline-stack-summary.txt
           cat audit/hal/vendor-240mb-shrink-test.txt
           cat audit/hal/lineage-installer-and-partition-audit.txt
+          cat audit/hal/lineage-boot-and-update-binary-audit.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
