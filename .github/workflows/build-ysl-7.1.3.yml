@@ -50,6 +50,25 @@ jobs:
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/target-src/linux-7.1.3-main"
           OUT="$GITHUB_WORKSPACE/out-ysl-7.1.3"
+
+          # The golden YSL 4.19 DTS selects the Shenchao ILI9881C HD720
+          # panel as primary. The 7.1.3 DTS had a non-matching generic
+          # compatible; bind it to the existing YSL ILI9881C DRM panel driver.
+          DTS="$SRC/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts"
+          python3 - "$DTS" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = '"xiaomi,ysl-panel"'
+          new = '"xiaomi,ysl-ili9881c"'
+          if s.count(old) != 1:
+              raise SystemExit(f"Expected one YSL generic panel compatible, found {s.count(old)}")
+          p.write_text(s.replace(old, new, 1))
+          PY
+          grep -Fq '"xiaomi,ysl-ili9881c"' "$DTS"
+          grep -Fq '"xiaomi,ysl-ili9881c"' "$SRC/drivers/gpu/drm/panel/msm8953-generated/panel-xiaomi-ysl-ili9881c.c"
+
           mkdir -p "$OUT"
           make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- defconfig
 
@@ -94,9 +113,12 @@ jobs:
           # encryption, Binder, USB/ADB and pstore requirements.
           for sym in \
             SOUND SND SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
-            MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT VIDEO_DEV VIDEO_QCOM_CAMSS \
+            SND_SOC_LPASS_APQ8016 SND_SOC_APQ8016_SBC \
+            SND_SOC_QDSP6_Q6VOICE SND_SOC_QDSP6_Q6VOICE_DAI SND_SOC_AW8738 \
+            MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT VIDEO_DEV VIDEO_QCOM_CAMSS VIDEO_S5K2XX \
             BT RFKILL BT_QCOMSMD \
-            DRM DRM_KMS_HELPER DRM_MSM DRM_PANEL_MSM8953_GENERATED \
+            DRM DRM_KMS_HELPER DRM_MSM DRM_PANEL_MSM8953_GENERATED DRM_PANEL_XIAOMI_YSL_ILI9881C \
+            QCOM_OCMEM QCOM_LLCC \
             USB USB_DWC3 USB_DWC3_QCOM USB_GADGET USB_CONFIGFS USB_CONFIGFS_F_FS USB_F_FS \
             BLK_DEV_DM DM_VERITY EROFS_FS EXT4_FS F2FS_FS FS_ENCRYPTION \
             AUDIT AUDITSYSCALL SECURITY SECURITY_SELINUX SECURITY_NETWORK \
@@ -122,9 +144,12 @@ jobs:
             ARCH_QCOM DEVTMPFS DEVTMPFS_MOUNT MODULES \
             PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM \
             SOUND SND SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
-            MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT VIDEO_DEV VIDEO_QCOM_CAMSS \
+            SND_SOC_LPASS_APQ8016 SND_SOC_APQ8016_SBC \
+            SND_SOC_QDSP6_Q6VOICE SND_SOC_QDSP6_Q6VOICE_DAI SND_SOC_AW8738 \
+            MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT VIDEO_DEV VIDEO_QCOM_CAMSS VIDEO_S5K2XX \
             BT RFKILL BT_QCOMSMD \
-            DRM DRM_KMS_HELPER DRM_MSM DRM_PANEL_MSM8953_GENERATED \
+            DRM DRM_KMS_HELPER DRM_MSM DRM_PANEL_MSM8953_GENERATED DRM_PANEL_XIAOMI_YSL_ILI9881C \
+            QCOM_OCMEM QCOM_LLCC \
             USB USB_DWC3 USB_DWC3_QCOM USB_GADGET USB_CONFIGFS USB_CONFIGFS_F_FS USB_F_FS \
             BLK_DEV_DM DM_VERITY EROFS_FS EXT4_FS F2FS_FS FS_ENCRYPTION \
             AUDIT AUDITSYSCALL SECURITY SECURITY_SELINUX SECURITY_NETWORK \
@@ -156,8 +181,8 @@ jobs:
           if ! rg -q -F 'awinic,aw8738' "$SRC/drivers" "$SRC/sound" 2>/dev/null; then
             missing+=("YSL speaker amplifier driver (awinic,aw8738)")
           fi
-          if ! rg -q -F 'xiaomi,ysl-panel' "$SRC/drivers" "$SRC/sound" 2>/dev/null; then
-            missing+=("YSL panel driver (xiaomi,ysl-panel)")
+          if ! rg -q -F 'xiaomi,ysl-ili9881c' "$SRC/drivers/gpu/drm/panel/msm8953-generated/panel-xiaomi-ysl-ili9881c.c"; then
+            missing+=("YSL ILI9881C panel binding (xiaomi,ysl-ili9881c)")
           fi
           if (("${#missing[@]}" > 0)); then
             printf 'BLOCKED before compilation: RR vendor ABI is not yet implemented in target kernel:\n' >&2
