@@ -51,7 +51,7 @@ This is intentional. A successful kernel compile without these interfaces would 
 
 ## Remaining audit items
 
-- Compare the PMI8950 charger's actual current table against the golden 4.19 2,000 mA configuration. Target YSL DTS currently caps `constant-charge-current-max-microamp` at 1,000,000 (1 A). Do not raise it until the target driver's limit and battery/thermal path are confirmed.
+- The target YSL DTS had `constant-charge-current-max-microamp = <1000000>`. The PMI8950 driver's FCC table starts at 1,550,000 uA and `smbchg_charging_set_ilim()` returns `-EINVAL` below that, so the 1 A setting prevents charger probe. The build workflow now changes it to 2,000,000 uA: an exact supported table entry matching the golden 4.19 YSL charger configuration. The driver also has a hardware thermal-emergency IRQ that disables charging; staged thermal-throttling parity with the 4.19 `qcom,thermal-mitigation` table still needs runtime verification.
 - Complete the exact audio-HAL mixer-control comparison for speaker and Bluetooth HFP/SCO.
 - Audit the vendor's Qualcomm USB diagnostic/GSI functions and RMNET/netmgr expectations. ADB FunctionFS is covered, but vendor init also asks for Qualcomm-specific USB functions.
 - Port or otherwise supply the four legacy ABI groups above, then run compile-only validation, package verification, and only later consider a device test.
