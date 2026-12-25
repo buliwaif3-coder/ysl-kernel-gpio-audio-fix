@@ -172,5 +172,6 @@ jobs:
             kconfig-symbol-audit.txt
             resolved.config
             dts-audit.txt
+            msm8953-xiaomi-common.dtsi.audit
           if-no-files-found: error
           retention-days: 30
