@@ -1,0 +1,61 @@
+# YSL Linux 7.1.3 on RR Android 17 / 4.19 vendor — port status
+
+## Safety state
+
+- No kernel compilation was started for this port revision.
+- No flashable ZIP or boot image was produced.
+- The golden 4.19 kernel ZIP/boot image and the phone's RR vendor/system partitions were not modified.
+- `.github/workflows/build-ysl-7.1.3.yml` is manual-dispatch only and contains a hard pre-build ABI gate. It must not be changed to compile automatically until all required interfaces below are implemented and verified.
+- Workflow YAML and embedded shell blocks are syntax-checked by `.github/workflows/validate-branch-workflows.yml`.
+
+## Audited source baselines
+
+- Target source archive: `linux-7.1.3-main.zip`, SHA-256 `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`.
+- Golden 4.19 source: `Mika-Room/mi8953-kernel`, commit `1d8096f7bdf225da6bce5bece7020f1ee350060e`.
+- RR vendor audit reconstructed the exact vendor EROFS from the RR release assets.
+
+## Corrected configuration and device-tree items
+
+The no-compile Kconfig resolution now promotes parent frameworks as well as leaf drivers to built-in. It checks, among other items:
+
+- Dynamic partitions and first-stage filesystems: `BLK_DEV_DM`, `DM_VERITY`, `EROFS_FS`, `EXT4_FS`, `F2FS_FS`, encryption, Binder and FunctionFS/ADB.
+- Display: `DRM_MSM`, `QCOM_OCMEM`, `QCOM_LLCC`, generated MSM8953 panel support and the YSL ILI9881C panel driver.
+- Camera sensor: `VIDEO_QCOM_CAMSS` and `VIDEO_S5K2XX`.
+- Audio: QDSP6, MSM8953 APQ8016 SBC machine driver, LPASS, Q6 voice, and AW8738 codec/amp.
+- Bluetooth, WCNSS, touchscreen, BMI160, AW2013 LED.
+- PMI8950 charger, PMI8996 fuel gauge, SPMI, ADC and thermal governors.
+
+The target DTS used the generic compatible `xiaomi,ysl-panel`, which did not match the YSL panel driver. The build workflow now applies a checked, single-occurrence replacement to `xiaomi,ysl-ili9881c`. This is based on the golden 4.19 primary panel selection: Shenchao ILI9881C HD720.
+
+Stale config symbols with no target Kconfig definition are filtered out before merge: `BLK_CMDLINE_PARSER`, `PSTORE_DEFLATE_COMPRESS`, `SND_SOC_MSM8916_QDSP6`, misspelled `THERMAP_GOV_FAIR_SHARE`, and legacy `BATTERY_QCOM_FG`. The corresponding target-native drivers/options are enabled explicitly where they exist.
+
+## Confirmed RR vendor ABI blockers
+
+The RR proprietary userspace is not using generic DRM/V4L2/DMA-BUF interfaces alone. Vendor binaries explicitly reference:
+
+- `libgsl.so`: `/dev/kgsl-3d0` and `/dev/ion`.
+- `libion.so`: opens `/dev/ion`.
+- `libmmcamera2_*` and `camera.msm8953.so`: ION allocation and Qualcomm `mm_camera` buffer structures.
+- `libsdmcore.so` and audio HAL: `/sys/class/graphics/fb*/msm_fb_type`.
+
+The target 7.1.3 source has mainline DRM MSM, V4L2 CAMSS and DMA-BUF heaps, but does not define the legacy Qualcomm ABI expected by this RR vendor. The 4.19 source has these legacy implementations; the target source does not.
+
+The build workflow therefore blocks before compilation until all of these are present and built-in:
+
+- `ION` and `ION_LEGACY`
+- `QCOM_KGSL` and `QCOM_KGSL_IOMMU`
+- `MSM_CAMERA` and `MSM_CAMERA_SENSOR`
+- `FB_MSM`, `FB_MSM_MDSS`, `FB_MSM_MDSS_COMMON`
+
+This is intentional. A successful kernel compile without these interfaces would not establish RR vendor compatibility and could produce another black-screen/nonfunctional build.
+
+## Remaining audit items
+
+- Compare the PMI8950 charger's actual current table against the golden 4.19 2,000 mA configuration. Target YSL DTS currently caps `constant-charge-current-max-microamp` at 1,000,000 (1 A). Do not raise it until the target driver's limit and battery/thermal path are confirmed.
+- Complete the exact audio-HAL mixer-control comparison for speaker and Bluetooth HFP/SCO.
+- Audit the vendor's Qualcomm USB diagnostic/GSI functions and RMNET/netmgr expectations. ADB FunctionFS is covered, but vendor init also asks for Qualcomm-specific USB functions.
+- Port or otherwise supply the four legacy ABI groups above, then run compile-only validation, package verification, and only later consider a device test.
+
+## Current decision
+
+**Do not compile or flash the full RR/4.19-vendor target yet.** The device-specific panel, sensor, audio machine, AW8738 and charger/fuel-gauge options have been corrected in the planned config, but the proprietary graphics/camera ABI blockers remain real and are guarded against.
