@@ -107,6 +107,14 @@ jobs:
             find "$OLD/techpack/camera-legacy-n" "$OLD/drivers/media/platform/msm/camera_v2" -type f 2>/dev/null | sort | head -400 || true
             echo "=== 7.1.3 Qualcomm camera files ==="
             find "$NEW/drivers/media" -type f 2>/dev/null | grep -Ei 'qcom|msm|camss|sensor|cci|csiphy|vfe|ispif' | sort | head -400 || true
+            echo "=== 4.19 MSM framebuffer driver and target equivalents ==="
+            find "$OLD/drivers/video/fbdev/msm" -type f 2>/dev/null | sort | head -300 || true
+            rg -n -i 'msm_fb_type|FB_MSM_MDSS|CONFIG_FB_MSM' "$OLD/drivers/video/fbdev/msm" "$NEW/drivers/video" "$NEW/drivers/gpu/drm" 2>/dev/null | head -350 || true
+            echo "=== Legacy ABI Kconfig symbols in golden config and target definitions ==="
+            grep -E '^CONFIG_(ION|ION_LEGACY|QCOM_KGSL|QCOM_KGSL_IOMMU|MSM_CAMERA|MSM_CAMERA_SENSOR|FB_MSM|FB_MSM_MDSS|FB_MSM_MDSS_COMMON)=' "$GITHUB_WORKSPACE/running-4.19.config" || true
+            for sym in ION ION_LEGACY QCOM_KGSL QCOM_KGSL_IOMMU MSM_CAMERA MSM_CAMERA_SENSOR FB_MSM FB_MSM_MDSS FB_MSM_MDSS_COMMON; do
+              rg -n "^(menu)?config ${sym}$" "$NEW" --glob 'Kconfig' || echo "TARGET KCONFIG MISSING: ${sym}"
+            done
             echo "=== 4.19 legacy display and KGSL files ==="
             find "$OLD/techpack/display" "$OLD/drivers/gpu/msm" -type f 2>/dev/null | grep -Ei 'mdss|dsi|panel|kgsl|adreno|Kconfig|Makefile' | sort | head -400 || true
             echo "=== 7.1.3 DRM MSM / KGSL / panel candidates ==="
