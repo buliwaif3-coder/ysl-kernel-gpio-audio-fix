@@ -107,13 +107,13 @@ jobs:
           set -euo pipefail
           {
             echo "=== Vendor build/API properties ==="
-            find vendor_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\\.(vendor\\.build\\.version\\.sdk|vndk\\.version|vendor\\.api_level|product\\.first_api_level|build\\.version\\.release|build\\.version\\.sdk|product\\.device|product\\.vendor\\.device)|ro\\.vendor\\.build\\.fingerprint)=' {} \\; 2>/dev/null || true
+            find vendor_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\.(vendor\.build\.version\.sdk|vndk\.version|vendor\.api_level|product\.first_api_level|build\.version\.release|build\.version\.sdk|product\.device|product\.vendor\.device)|ro\.vendor\.build\.fingerprint)=' {} \; 2>/dev/null || true
             echo "=== Vendor filesystem usage ==="
             du -sh vendor_extract 2>/dev/null || true
-            find vendor_extract -type d -path '*/lib/modules' -print -exec du -sh {} \\; 2>/dev/null || true
+            find vendor_extract -type d -path '*/lib/modules' -print -exec du -sh {} \; 2>/dev/null || true
             echo "=== Modules count and modules.load ==="
             wc -l audit/modules-list.txt
-            find vendor_extract -type f -name 'modules.load' -print -exec cat {} \\; 2>/dev/null || true
+            find vendor_extract -type f -name 'modules.load' -print -exec cat {} \; 2>/dev/null || true
             echo "=== YSL/Qualcomm mainline modules ==="
             grep -Ei '(msm|ipa|qcom|cam|s5k|pmi|smb|aw8738|aw2013|panel-xiaomi-ysl|btqcom|rmnet|qrtr|q6|dsp|spmi|vadc)' audit/modules-list.txt || true
             echo "=== Vermagic for YSL/Qualcomm modules ==="
