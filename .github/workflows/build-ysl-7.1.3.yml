@@ -125,6 +125,12 @@ jobs:
           mkdir -p "$WORK"
           cp -a YSL_7.1.3_AnyKernel3_TEMPLATE/. "$WORK/"
           cp "$GITHUB_WORKSPACE/Image.gz-dtb" "$WORK/Image.gz-dtb"
+          # Remove the obsolete 4.19 template warning from the completed 7.1.3 package.
+          rm -f "$WORK/BUILD_REQUIRED.txt"
+          sed -i -e "s|# AnyKernel3 installer for Xiaomi Redmi S2 / YSL|# AnyKernel3 installer for Xiaomi Redmi S2 / YSL - Linux 7.1.3|" \
+            -e "s|# Kernel payload is intentionally omitted until the patched 4.19 kernel is compiled.|# Linux 7.1.3 kernel image and YSL DTB are included in this package.|" \
+            -e "s|Redmi S2 / YSL - Kaite 4.9 backport on 4.19|Redmi S2 / YSL - Linux 7.1.3 radio test|" \
+            "$WORK/anykernel.sh"
           grep -Fq 'device.name1=ysl' "$WORK/anykernel.sh"
           grep -Fq 'block=/dev/block/bootdevice/by-name/boot' "$WORK/anykernel.sh"
           grep -Fq 'is_slot_device=0' "$WORK/anykernel.sh"
