@@ -80,6 +80,10 @@ jobs:
           grep -Fq '"xiaomi,ysl-ili9881c"' "$DTS"
           grep -Fq 'constant-charge-current-max-microamp = <2000000>;' "$DTS"
           grep -Fq '"xiaomi,ysl-ili9881c"' "$SRC/drivers/gpu/drm/panel/msm8953-generated/panel-xiaomi-ysl-ili9881c.c"
+          grep -Fq '"qcom,pmi8950-smbchg"' "$SRC/drivers/power/supply/qcom-smbchg.c"
+          grep -Fq '"qcom,pmi8996-fg"' "$SRC/drivers/power/supply/pmi8994_fg.c"
+          grep -Fq '"qcom,pmi8996-fg"' "$SRC/arch/arm64/boot/dts/qcom/pmi8950.dtsi"
+          grep -Fq '2000000,' "$SRC/drivers/power/supply/qcom-smbchg.h"
 
           mkdir -p "$OUT"
           make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- defconfig
