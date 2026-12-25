@@ -124,6 +124,24 @@ jobs:
             find "$OLD/drivers/usb/gadget" -type f 2>/dev/null | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400 || true
             echo "=== 7.1.3 USB gadget function candidates ==="
             find "$NEW/drivers/usb/gadget" -type f 2>/dev/null | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400 || true
+            echo "=== Target YSL camera sensor driver and Kconfig ==="
+            grep -n -B12 -A35 's5k3p8sp' "$NEW/drivers/media/i2c/s5k2xx.c" || true
+            echo "=== Target AW8738 driver and Kconfig ==="
+            grep -n -B12 -A30 'awinic,aw8738' "$NEW/sound/soc/codecs/aw8738.c" || true
+            echo "=== Target generated MSM8953 panel Kconfig and Makefile ==="
+            sed -n '1,240p' "$NEW/drivers/gpu/drm/panel/msm8953-generated/Kconfig" 2>/dev/null || true
+            sed -n '1,180p' "$NEW/drivers/gpu/drm/panel/msm8953-generated/Makefile" 2>/dev/null || true
+            echo "=== Target YSL panel source files and compatible strings ==="
+            find "$NEW/drivers/gpu/drm/panel/msm8953-generated" -type f 2>/dev/null | sort
+            rg -n -i 'compatible|ysl|hx8394|ili7807|ili9881' "$NEW/drivers/gpu/drm/panel/msm8953-generated" 2>/dev/null | head -500 || true
+            echo "=== Target YSL common panel node ==="
+            sed -n '155,205p' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" 2>/dev/null || true
+            echo "=== Target QDSP6 sound-card driver and machine matches ==="
+            rg -n -i 'sound-card|sound_card|msm8953|sdm450|xiaomi-ysl|qcom,.*sound|qcom,.*snd' "$NEW/sound/soc/qcom" "$NEW/sound/soc/codecs" "$NEW/drivers/soc/qcom" 2>/dev/null | head -500 || true
+            echo "=== Target Qualcomm DRM/KGSL and legacy framebuffer interfaces ==="
+            rg -n -i 'kgsl-3d0|msm_fb_type|msm_fb|fb0|/dev/ion|ion_alloc|ION_IOC' "$NEW/drivers/gpu" "$NEW/drivers/video" "$NEW/drivers/staging" 2>/dev/null | head -300 || true
+            echo "=== Target Qualcomm RMNET / IPA / USB diagnostic function sources ==="
+            find "$NEW/drivers/net" "$NEW/drivers/usb/gadget/function" -type f 2>/dev/null | grep -Ei 'rmnet|ipa|diag|gsi|cser' | sort | head -400 || true
             echo "=== Exact YSL device compatible definitions ==="
             for pattern in 'samsung,s5k3p8sp' 'awinic,aw8738' 'xiaomi,ysl-panel' 'qcom,wcn3620' 'xiaomi-ysl'; do
               echo "--- $pattern ---"
