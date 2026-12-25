@@ -14,7 +14,14 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch exact baseline and target
+      - name: Checkout exact golden 4.19 source
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: baseline-4.19-source
+\n      - name: Fetch exact baseline and target
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip file ripgrep
@@ -76,7 +83,56 @@ jobs:
           find baseline -type f | grep -Ei 'config|modules|\.ko$|Image|dtb|boot' | sort > golden-kernel-payload-files.txt || true
           cat golden-kernel-payload-files.txt
           tar -czf ysl-419-vs-713-inventory.tar.gz all-files.txt radio-hits.txt key-files.txt qcom-driver-files.txt ysl-dts-files.txt qcom-config-symbols.txt ysl-msm8953-xiaomi-ysl.dts ysl-dts-first-1400-lines.txt ysl-dts-markers.txt arm64-config-files.txt golden-kernel-payload-files.txt msm8953.config.audit xiaomi-ysl.config.audit ysl-native-merged.config ysl-native-config-key-options.txt
-      - name: Upload comparison inventory
+      - name: Compare real 4.19 source against 7.1.3 source (NO BUILD)
+        run: |
+          set -euo pipefail
+          OLD="$GITHUB_WORKSPACE/baseline-4.19-source"
+          NEW="$GITHUB_WORKSPACE/target/linux-7.1.3-main"
+          test -s "$OLD/techpack/camera-legacy-n/msm_buf_mgr/msm_generic_buf_mgr.c"
+          {
+            echo "=== Pinned 4.19 source ==="
+            git -C "$OLD" rev-parse HEAD
+            echo "=== Source tree versions ==="
+            head -8 "$OLD/Makefile"
+            head -8 "$NEW/Makefile"
+            echo "=== Critical legacy 4.19 source directories ==="
+            for d in techpack/camera-legacy-n techpack/display techpack/audio-legacy drivers/media/platform/msm/camera_v2 drivers/gpu/msm drivers/staging/android/ion drivers/usb/gadget/function drivers/usb/gadget/legacy; do
+              echo "--- 4.19 $d ---"
+              if [ -d "$OLD/$d" ]; then find "$OLD/$d" -type f | wc -l; else echo MISSING; fi
+              echo "--- 7.1.3 $d ---"
+              if [ -d "$NEW/$d" ]; then find "$NEW/$d" -type f | wc -l; else echo MISSING; fi
+            done
+            echo "=== 4.19 legacy camera files ==="
+            find "$OLD/techpack/camera-legacy-n" "$OLD/drivers/media/platform/msm/camera_v2" -type f 2>/dev/null | sort | head -400
+            echo "=== 7.1.3 Qualcomm camera files ==="
+            find "$NEW/drivers/media" -type f | grep -Ei 'qcom|msm|camss|sensor|cci|csiphy|vfe|ispif' | sort | head -400 || true
+            echo "=== 4.19 legacy display and KGSL files ==="
+            find "$OLD/techpack/display" "$OLD/drivers/gpu/msm" -type f 2>/dev/null | grep -Ei 'mdss|dsi|panel|kgsl|adreno|Kconfig|Makefile' | sort | head -400
+            echo "=== 7.1.3 DRM MSM / KGSL / panel candidates ==="
+            find "$NEW/drivers/gpu" "$NEW/drivers/video" -type f 2>/dev/null | grep -Ei 'msm|kgsl|adreno|panel|mdss|Kconfig|Makefile' | sort | head -500
+            echo "=== 4.19 legacy audio files ==="
+            find "$OLD/techpack/audio-legacy" -type f | grep -Ei 'asoc|q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500
+            echo "=== 7.1.3 Qualcomm audio files ==="
+            find "$NEW/sound/soc/qcom" "$NEW/drivers/soc/qcom" -type f 2>/dev/null | grep -Ei 'q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500
+            echo "=== 4.19 ION implementation and YSL references ==="
+            find "$OLD/drivers" -path '*ion*' -type f | sort | head -250
+            rg -n 'ion_alloc|ion_import|ION_IOC|/dev/ion|kgsl-3d0|msm_camera' "$OLD/techpack" "$OLD/drivers" 2>/dev/null | head -400 || true
+            echo "=== 7.1.3 DMA heap / ION / KGSL implementation ==="
+            find "$NEW/drivers" -type f | grep -Ei '/(ion|dma-buf|dma_heap|kgsl)/|kgsl|ion' | sort | head -300 || true
+            echo "=== 4.19 Qualcomm USB gadget functions ==="
+            find "$OLD/drivers/usb/gadget" -type f | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400
+            echo "=== 7.1.3 USB gadget function candidates ==="
+            find "$NEW/drivers/usb/gadget" -type f | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400
+            echo "=== Exact YSL device compatible definitions ==="
+            for pattern in 'samsung,s5k3p8sp' 'awinic,aw8738' 'xiaomi,ysl-panel' 'qcom,wcn3620' 'xiaomi-ysl'; do
+              echo "--- $pattern ---"
+              rg -n -F "$pattern" "$OLD" "$NEW" --glob '!*.dts' --glob '!*.dtsi' --glob '!*.yaml' --glob '!*.yml' || true
+            done
+            echo "=== YSL 4.19 Kconfig fragments and config symbols ==="
+            grep -E '^CONFIG_(MSM_CAMERA|MSM_KGSL|KGSL|ION|SND_SOC|SND_SOC_QCOM|SND_SOC_QDSP6|USB_CONFIGFS|USB_F_DIAG|USB_F_RMNET|RMNET|QCOM_IPA)' "$GITHUB_WORKSPACE/running-4.19.config" 2>/dev/null || true
+          } | tee source-port-compatibility-audit.txt
+          sha256sum source-port-compatibility-audit.txt > source-port-compatibility-audit.sha256
+\n      - name: Upload comparison inventory
         uses: actions/upload-artifact@v4
         with:
           name: ysl-419-vs-713-radio-inventory
