@@ -13,7 +13,7 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y brotli e2fsprogs python3 git
+          sudo apt-get install -y brotli e2fsprogs erofs-utils python3 git
       - name: Download exact RR vendor payload and transfer list
         env:
           VENDOR_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.RR.br
@@ -39,29 +39,34 @@ jobs:
           blkid -p vendor_rr.img | tee audit/filesystem.txt || true
           file vendor_rr.img | tee -a audit/filesystem.txt
           if debugfs -R 'stats' vendor_rr.img > audit/ext4-stats.txt 2>&1; then
+            echo "Filesystem detected as ext4" >> audit/filesystem.txt
             debugfs -R 'ls -p /lib/modules' vendor_rr.img > audit/modules-list.txt 2>&1 || true
             debugfs -R 'ls -p /vendor/lib/modules' vendor_rr.img >> audit/modules-list.txt 2>&1 || true
-            debugfs -R 'ls -p /lib/modules/4.19.325' vendor_rr.img >> audit/modules-list.txt 2>&1 || true
-            mkdir -p vendor_extract/lib/modules vendor_extract/vendor/lib/modules
-            debugfs -R 'rdump /lib/modules vendor_extract/lib/modules' vendor_rr.img >/dev/null 2>&1 || true
-            debugfs -R 'rdump /vendor/lib/modules vendor_extract/vendor/lib/modules' vendor_rr.img >/dev/null 2>&1 || true
+            debugfs -R 'rdump / vendor_extract' vendor_rr.img >/dev/null 2>&1 || true
+          elif grep -qi 'erofs' audit/filesystem.txt; then
+            echo "Filesystem detected as EROFS; extracting with fsck.erofs" >> audit/filesystem.txt
+            fsck.erofs --extract=vendor_extract vendor_rr.img > audit/erofs-extract.txt 2>&1
+            find vendor_extract -type f | sort > audit/all-files.txt
+            find vendor_extract -type d | grep -E 'modules|firmware' | sort > audit/module-directories.txt || true
           else
-            echo "Image is not readable as ext4 with debugfs; filesystem may be EROFS or another format." >> audit/filesystem.txt
+            echo "Unsupported filesystem; no extraction attempted." >> audit/filesystem.txt
           fi
           find vendor_extract -type f -name '*.ko' -print0 | while IFS= read -r -d '' f; do
             printf '\n### %s\n' "$f" >> audit/module-vermagic.txt
-            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\.19\.' >> audit/module-vermagic.txt || true
+            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\.19\.|7\.1\.' >> audit/module-vermagic.txt || true
           done
           echo "=== Filesystem ==="
           cat audit/filesystem.txt
           echo "=== Module paths ==="
-          cat audit/modules-list.txt || true
+          find vendor_extract -type f -name '*.ko' | sort | tee audit/modules-list.txt
           echo "=== Module vermagic ==="
           cat audit/module-vermagic.txt || true
+          echo "=== Module directory candidates ==="
+          cat audit/module-directories.txt || true
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
         with:
-          name: RR-4.19-vendor-audit
+          name: RR-4.19-vendor-audit-erofs
           path: |
             audit/
             vendor_extract/
