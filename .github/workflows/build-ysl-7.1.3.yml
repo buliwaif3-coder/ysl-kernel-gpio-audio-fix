@@ -91,6 +91,22 @@ jobs:
           "$SRC/scripts/config" --file "$OUT/.config" --enable MODULES
           "$SRC/scripts/config" --file "$OUT/.config" --enable DEVTMPFS
           "$SRC/scripts/config" --file "$OUT/.config" --enable DEVTMPFS_MOUNT
+
+          # Critical early-boot / device-facing drivers must not depend on
+          # unavailable 4.19 vendor .ko modules. Promote them to built-in.
+          for sym in \
+            DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED \
+            SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
+            VIDEO_DEV VIDEO_QCOM_CAMSS \
+            LEDS_AW2013 BT_QCOMSMD \
+            QCOM_WCNSS_CTRL QCOM_WCNSS_PIL \
+            QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD \
+            QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS \
+            QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS \
+            TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C; do
+            "$SRC/scripts/config" --file "$OUT/.config" --enable "$sym"
+          done
+
           "$SRC/scripts/config" --file "$OUT/.config" --set-str LOCALVERSION "-ysl-713-device"
           "$SRC/scripts/config" --file "$OUT/.config" --disable LOCALVERSION_AUTO
           make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
@@ -99,9 +115,19 @@ jobs:
           make -s -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 kernelrelease | tee "$GITHUB_WORKSPACE/KERNEL_RELEASE.txt"
 
           # These are assertions after Kconfig resolution, not requests that can silently disappear.
-          for sym in ARCH_QCOM DEVTMPFS DEVTMPFS_MOUNT MODULES PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM; do
+          for sym in \
+            ARCH_QCOM DEVTMPFS DEVTMPFS_MOUNT MODULES \
+            PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM \
+            DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED \
+            SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
+            VIDEO_DEV VIDEO_QCOM_CAMSS LEDS_AW2013 BT_QCOMSMD \
+            QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS \
+            QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD \
+            QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS \
+            QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS \
+            TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C; do
             grep -qx "CONFIG_${sym}=y" "$OUT/.config" || {
-              echo "Required built-in YSL platform option missing after Kconfig: CONFIG_${sym}" >&2
+              echo "Required built-in YSL driver missing after Kconfig: CONFIG_${sym}" >&2
               exit 1
             }
           done
