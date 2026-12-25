@@ -152,6 +152,15 @@ jobs:
             echo "=== Target Qualcomm SMB charger driver binding and Kconfig ==="
             grep -n -B6 -A35 'config CHARGER_QCOM_SMBCHG' "$NEW/drivers/power/supply/Kconfig" || true
             rg -n -B8 -A24 'of_device_id|compatible|qcom,qpnp|pmi8950|pmi8994|smbcharger' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/pmi8994_fg.c" 2>/dev/null | head -500 || true
+            echo "=== Target PMI8950 DTS include and fuel-gauge node definitions ==="
+            sed -n '1,280p' "$NEW/arch/arm64/boot/dts/qcom/pmi8950.dtsi" 2>/dev/null || true
+            echo "=== Target QCOM SMB charger implementation ==="
+            sed -n '1,300p' "$NEW/drivers/power/supply/qcom-smbchg.c" 2>/dev/null || true
+            echo "=== Target QCOM SMB charger device matches ==="
+            rg -n -B8 -A18 'of_device_id|compatible|pmi8950|pmi8994|qpnp-smb|smbcharger' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/pmi8994_fg.c" "$NEW/arch/arm64/boot/dts/qcom/pmi8950.dtsi" 2>/dev/null | tail -400 || true
+            echo "=== Target power supply driver Kconfig around Qualcomm battery and charger ==="
+            sed -n '210,235p' "$NEW/drivers/power/supply/Kconfig"
+            sed -n '730,800p' "$NEW/drivers/power/supply/Kconfig"
             echo "=== Target battery simple-battery limits ==="
             grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
             echo "=== Target YSL charging limit properties ==="
