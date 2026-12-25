@@ -180,6 +180,16 @@ jobs:
             done
           } | tee audit/hal/vendor-audio-mixer-controls.txt
 
+      - name: Extract RR mixer XML control and path names
+        run: |
+          set -euo pipefail
+          {
+            find vendor_extract -type f \( -iname 'mixer_paths*.xml' -o -iname 'audio_platform_info*.xml' \) -print | sort | while read -r f; do
+              echo "===== $f ====="
+              grep -oE '<ctl[[:space:]]+name="[^"]+"' "$f" | sed -E 's/.*name="([^"]+)"/CTL: \1/' | sort -u || true
+              grep -oE '<path[[:space:]]+name="[^"]+"' "$f" | sed -E 's/.*name="([^"]+)"/PATH: \1/' | sort -u || true
+            done
+          } | tee audit/hal/vendor-mixer-controls.txt
       - name: Upload compact HAL interface audit
         uses: actions/upload-artifact@v4
         with:
