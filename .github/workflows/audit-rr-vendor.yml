@@ -119,6 +119,35 @@ jobs:
           cat audit/radio/radio-init-references.txt
           echo "=== Radio config file candidates ==="
           cat audit/radio/config-files.txt
+      - name: Inspect RR vendor HAL kernel ABI, fstab, USB and firmware
+        run: |
+          set -euo pipefail
+          mkdir -p audit/hal
+          {
+            for f in \
+              vendor_extract/lib/hw/gralloc.msm8953.so \
+              vendor_extract/lib/hw/hwcomposer.msm8953.so \
+              vendor_extract/lib/hw/camera.msm8953.so \
+              vendor_extract/lib/hw/audio.primary.msm8953.so; do
+              [ -f "$f" ] || continue
+              echo "===== $f ====="
+              strings -a "$f" | grep -iE 'kgsl|ion|msm_camera|msm_fb|mdss|/dev/(video|graphics|fb|snd|kgsl|ion|dri)|q6|apr|adsprpc|camera|audio' | sort -u | head -200 || true
+            done
+          } | tee audit/hal/vendor-hal-kernel-interfaces.txt
+          {
+            echo "=== RR fstab.qcom ==="
+            cat vendor_extract/etc/fstab.qcom 2>/dev/null || true
+            echo "=== USB init gadget configuration ==="
+            grep -RInaE 'configfs|ffs\.|adb|android_usb|usb_gadget|sys.usb' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -300 || true
+            echo "=== Vendor module directories and modules ==="
+            find vendor_extract -type d -path '*modules*' -print | sort
+            find vendor_extract -type f \( -name '*.ko' -o -name 'modules.load' -o -name 'modules.dep' \) -print | sort
+            echo "=== Init attempts to load vendor modules ==="
+            grep -RInaE 'modprobe|insmod|lib/modules|5.4-gki|4.19' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -300 || true
+            echo "=== Required Qualcomm firmware candidates ==="
+            find vendor_extract -type f | grep -Ei 'a506_zap|wcnss|mpss|modem.*(mdt|mbn)|venus|adsp|ipa|q6' | sort | head -300 || true
+          } | tee audit/hal/vendor-fstab-usb-modules-firmware.txt
+
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
         with:
