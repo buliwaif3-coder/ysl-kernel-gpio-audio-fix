@@ -1,0 +1,91 @@
+name: Audit LineageOS 24 system HAL and VINTF for YSL mainline stack
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/audit-lineage-713-system.yml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y brotli e2fsprogs erofs-utils python3 git file binutils
+      - name: Download exact LineageOS 24 system payload and transfer list
+        run: |
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/system.new.dat.br" -o system.new.dat.br
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/system.transfer.list" -o system.transfer.list
+          test "$(stat -c %s system.new.dat.br)" = "977951128"
+          test "$(stat -c %s system.transfer.list)" = "11156"
+          sha256sum system.new.dat.br system.transfer.list | tee system-input-sha256.txt
+      - name: Decompress and reconstruct system image
+        run: |
+          set -euo pipefail
+          brotli -d system.new.dat.br -o system.new.dat
+          git clone --depth 1 https://github.com/xpirt/sdat2img.git
+          python3 sdat2img/sdat2img.py system.transfer.list system.new.dat system_lineage.img
+          file system_lineage.img | tee system-filesystem.txt
+          stat -c 'system_image_bytes=%s' system_lineage.img | tee system-image-size.txt
+          head -20 system.transfer.list | tee system-transfer-list-head.txt
+          awk 'NR<=4 {print}' system.transfer.list
+      - name: Extract system filesystem
+        run: |
+          set -euo pipefail
+          mkdir -p system_extract
+          if file system_lineage.img | grep -qi 'EROFS'; then
+            fsck.erofs --extract=system_extract system_lineage.img
+            echo EROFS > system-fs-type.txt
+          elif file system_lineage.img | grep -qi 'ext4'; then
+            debugfs -R "rdump / system_extract" system_lineage.img >/tmp/system-rdump.log 2>&1
+            echo ext4 > system-fs-type.txt
+          else
+            echo "Unsupported system filesystem"
+            exit 1
+          fi
+          du -sh system_extract | tee system-extracted-size.txt
+      - name: Audit Android API, VINTF, camera, graphics and audio HALs
+        run: |
+          set -euo pipefail
+          mkdir -p audit
+          {
+            echo "=== System filesystem and size ==="
+            cat system-fs-type.txt system-filesystem.txt system-image-size.txt system-extracted-size.txt
+            echo "=== System build properties ==="
+            find system_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\\.(build\\.version\\.(release|sdk)|product\\.device|product\\.name|vndk\\.version|product\\.first_api_level)|ro\\.system\\.build\\.version\\.sdk|ro\\.product\\.cpu\\.abi)=' {} \\; 2>/dev/null || true
+            echo "=== VINTF files and hardware service declarations ==="
+            find system_extract -type f -path '*/vintf/*' -print | sort
+            grep -RInaE 'camera|graphics|composer|audio|health|power|bluetooth|gnss|sensors|light|usb' system_extract/etc/vintf system_extract/system/etc/vintf 2>/dev/null | head -500 || true
+            echo "=== Hardware service executables ==="
+            find system_extract -type f -path '*/bin/hw/*' | grep -Ei 'camera|graphics|composer|audio|health|power|bluetooth|gnss|sensors|light|usb' | sort || true
+            echo "=== HAL libraries ==="
+            find system_extract -type f -path '*/lib*/hw/*' | grep -Ei 'camera|graphics|composer|audio|gralloc|mapper|vulkan|egl|hwc' | sort || true
+            echo "=== Camera/V4L2 implementation candidates ==="
+            find system_extract -type f | grep -Ei '/(camera|v4l2|cameraserver|camera.provider|camera3|libcamera)' | sort | head -500 || true
+            echo "=== Graphics/minigbm implementation candidates ==="
+            find system_extract -type f | grep -Ei '/(minigbm|gbm|gralloc|mapper|composer|hwcomposer|vulkan|egl)' | sort | head -500 || true
+            echo "=== Audio implementation and UCM clients ==="
+            find system_extract -type f | grep -Ei '/(audio\.primary|audio\.policy|alsa|tinyalsa|ucm|qahw|qti.*audio)' | sort | head -500 || true
+            echo "=== Mainline camera, graphics and audio service strings ==="
+            find system_extract -type f -path '*/bin/hw/*' -o -type f -path '*/lib*/hw/*' | while read -r f; do
+              strings -a "$f" 2>/dev/null | grep -qiE 'v4l2|libcamera|camera.provider|composer|minigbm|alsa|ucm' && {
+                echo "===== $f ====="
+                strings -a "$f" 2>/dev/null | grep -Ei 'v4l2|libcamera|camera.provider|composer|minigbm|alsa|ucm' | head -80 || true
+              }
+            done
+          } | tee audit/lineage-system-hal-vintf-audit.txt
+      - name: Upload compact system HAL and VINTF audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lineage-24-system-HAL-VINTF-audit
+          path: |
+            audit/lineage-system-hal-vintf-audit.txt
+            system-input-sha256.txt
+            system-filesystem.txt
+            system-image-size.txt
+            system-fs-type.txt
+            system-transfer-list-head.txt
+          if-no-files-found: error
+          retention-days: 30
