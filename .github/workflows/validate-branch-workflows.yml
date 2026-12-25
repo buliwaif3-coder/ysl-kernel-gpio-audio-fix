@@ -50,7 +50,7 @@ jobs:
                           run_count += 1
                           script = re.sub(r"\$\{\{.*?\}\}", "VALIDATION_EXPR", script)
                           shell = step.get("shell", "bash")
-                          checker = "sh" if shell in ("sh", "bash") else shell.split()[0]
+                          checker = "sh" if shell == "sh" else "bash"
                           with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
                               f.write(script)
                               temp = f.name
