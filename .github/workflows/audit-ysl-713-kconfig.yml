@@ -98,8 +98,8 @@ jobs:
           "$SRC/scripts/config" --file "$TESTOUT/.config" --disable QCOM_LLCC
           for sym in RFKILL USB_CONFIGFS USB_CONFIGFS_F_FS USB_F_FS \
             EROFS_FS F2FS_FS DM_LINEAR DM_VERITY FS_ENCRYPTION \
-            CRYPTO_AES CRYPTO_XTS CRYPTO_SHA256 BLK_DEV_INITRD \\
-            AUDIT AUDITSYSCALL NET INET SECURITY_NETWORK SECURITY_SELINUX \\
+            CRYPTO_AES CRYPTO_XTS CRYPTO_SHA256 BLK_DEV_INITRD \
+            AUDIT AUDITSYSCALL NET INET SECURITY_NETWORK SECURITY_SELINUX \
             FUSE_FS OVERLAY_FS PSI DMA_HEAP; do
             "$SRC/scripts/config" --file "$TESTOUT/.config" --enable "$sym"
           done
