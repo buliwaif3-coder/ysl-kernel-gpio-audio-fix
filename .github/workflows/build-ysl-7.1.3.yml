@@ -183,7 +183,7 @@ jobs:
           # legacy kernel ABI. These are hard compatibility gates, not optional
           # feature preferences. Port the missing implementations first.
           missing=()
-          for sym in ION QCOM_KGSL MSM_CAMERA FB_MSM; do
+          for sym in ION ION_LEGACY QCOM_KGSL QCOM_KGSL_IOMMU MSM_CAMERA MSM_CAMERA_SENSOR FB_MSM FB_MSM_MDSS FB_MSM_MDSS_COMMON; do
             if ! grep -qx "CONFIG_${sym}=y" "$OUT/.config"; then
               missing+=("CONFIG_${sym}")
             fi
