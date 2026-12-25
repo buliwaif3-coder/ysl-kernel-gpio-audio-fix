@@ -170,7 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            find vendor_extract/lib vendor_extract/lib64 -type f 2>/dev/null | grep -Ei '/(audio\\.primary|libaudio|libqcompost|libqcomvoice|libaudioroute|libmixer|libq6).*\\.so        uses: actions/upload-artifact@v4
+            find vendor_extract/lib vendor_extract/lib64 -type f 2>/dev/null | grep -Ei '/(audio\.primary|libaudio|libqcompost|libqcomvoice|libaudioroute|libmixer|libq6).*\.so        uses: actions/upload-artifact@v4
         with:
           name: RR-vendor-HAL-kernel-ABI-audit
           path: audit/hal/
