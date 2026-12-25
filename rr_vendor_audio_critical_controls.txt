@@ -1,0 +1,33 @@
+# Critical controls and paths extracted from RR vendor mixer_paths_mtp.xml.
+# These names are used by the existing proprietary MSM8953 audio HAL.
+# Do not rename or assume equivalent controls without an ABI comparison.
+[controls]
+SPK
+Speaker Boost
+Speaker PA Open
+SpkrMono BOOST Switch
+SpkrMono VISENSE Switch
+SpkrMono WSA_RDAC
+WSA Spk Switch
+AFE_PCM_RX_Voice Mixer VoiceMMode1
+INTERNAL_BT_SCO_RX_Voice Mixer VoiceMMode1
+PRI_MI2S_RX_Voice Mixer VoiceMMode1
+VoiceMMode1_Tx Mixer INTERNAL_BT_SCO_TX_MMode1
+VoiceMMode1_Tx Mixer TERT_MI2S_TX_MMode1
+Internal BTSCO SampleRate
+HFP_INT_UL_HL Switch
+PRI_MI2S_RX Port Mixer INTERNAL_BT_SCO_TX
+PRI_MI2S_RX Port Mixer INT_BT_SCO_TX
+Voice Rx Device Mute
+Voice Tx Mute
+[paths]
+speaker
+speaker-and-bt-sco
+speaker-and-bt-sco-wb
+bt-sco
+bt-sco-wb
+hfp-sco
+hfp-sco-wb
+incall-rec-uplink
+incall-rec-downlink
+incall-rec-uplink-and-downlink
