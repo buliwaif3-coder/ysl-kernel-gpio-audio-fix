@@ -146,6 +146,15 @@ jobs:
             cp "$COMMON" msm8953-xiaomi-common.dtsi.audit
             echo "=== MSM8953 Xiaomi common DTSI critical nodes ==="
             grep -niE 'compatible|model|memory|reserved-memory|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|llcc|ocmem|command-db|interconnect' "$COMMON" || true
+            SOC="$SRC/arch/arm64/boot/dts/qcom/msm8953.dtsi"
+            test -s "$SOC"
+            cp "$SOC" msm8953.dtsi.audit
+            echo "=== MSM8953 SoC DTS sound, camera, display and WCNSS nodes ==="
+            grep -niE 'sound|audio|codec|snd|camss|camera|s5k|panel|mdss|display|wcnss|wcn|mpss|mss|q6|remoteproc|rmtfs|smem|smp2p|ipa|rmnet|llcc|ocmem|command-db|interconnect' "$SOC" || true
+            echo "=== Device-specific driver compatible strings across source (excluding DTS source) ==="
+            rg -n -i 'awinic,aw8738|samsung,s5k3p8sp|xiaomi,ysl-panel|qcom,wcn3620|xiaomi-ysl' "$SRC" --glob '!arch/arm64/boot/dts/**' || true
+            echo "=== Sound card machine-driver candidates ==="
+            rg -n -i 'msm8953.*(snd|sound)|((snd|sound).*)msm8953|qcom,.*sndcard|qcom,.*sound' "$SRC/sound" "$SRC/drivers" || true
             echo "=== Driver source matches for exact YSL DTS compatibles ==="
             rg -n -i 'awinic,aw8738|samsung,s5k3p8sp|xiaomi,ysl-panel|qcom,wcn3620|xiaomi-ysl|msm8953.*sound|sound.*msm8953' "$SRC/drivers" "$SRC/sound" "$SRC/arch/arm64/boot/dts/qcom" || true
             echo "=== Candidate MSM8953 common DTSI files ==="
@@ -173,5 +182,6 @@ jobs:
             resolved.config
             dts-audit.txt
             msm8953-xiaomi-common.dtsi.audit
+            msm8953.dtsi.audit
           if-no-files-found: error
           retention-days: 30
