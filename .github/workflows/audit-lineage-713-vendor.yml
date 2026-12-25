@@ -317,6 +317,13 @@ jobs:
               file "$f"
               strings -a "$f" | grep -Ei 'Linux version|lk2nd|7\.1\.3|4\.19\.|msm8953|qcom' | head -50 || true
             done
+            echo "=== YSL versus Potter device-tree identity in LK2nd and appended kernel ==="
+            strings -a boot-dtb.bin | grep -Ei 'ysl|xiaomi|potter|msm8953|lk2nd,dtb-files' | sort -u | head -200 || true
+            for f in boot-gzip-*.bin recovery-gzip-*.bin; do
+              [ -f "$f" ] || continue
+              echo "===== $f ====="
+              strings -a "$f" | grep -Ei 'xiaomi,ysl|msm8953-xiaomi-ysl|motorola-potter|s5k2xx|ili9881|aw8738|qcom,msm8953|ysl-panel' | sort -u | head -300 || true
+            done
             echo "=== Update-binary file identity, header and hash ==="
             file update-binary
             xxd -l 64 update-binary
