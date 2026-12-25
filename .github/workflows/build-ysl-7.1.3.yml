@@ -97,10 +97,16 @@ jobs:
           CONFIG_ANDROID_BINDER_IPC=y
           CONFIG_ANDROID_BINDERFS=y
           EOF
+          # Drop stale vendor-era symbols which do not exist in this 7.1.3
+          # Kconfig tree; keep the upstream fragments otherwise unchanged.
+          sed -E '/^(# )?CONFIG_(BLK_CMDLINE_PARSER|PSTORE_DEFLATE_COMPRESS|SND_SOC_MSM8916_QDSP6|THERMAP_GOV_FAIR_SHARE|BATTERY_QCOM_FG)(=| )/d' \
+            "$SRC/arch/arm64/configs/msm8953.config" > "$OUT/msm8953.filtered.config"
+          sed -E '/^(# )?CONFIG_(BLK_CMDLINE_PARSER|PSTORE_DEFLATE_COMPRESS|SND_SOC_MSM8916_QDSP6|THERMAP_GOV_FAIR_SHARE|BATTERY_QCOM_FG)(=| )/d' \
+            "$SRC/arch/arm64/configs/xiaomi-ysl.config" > "$OUT/xiaomi-ysl.filtered.config"
           "$SRC/scripts/kconfig/merge_config.sh" -m -O "$OUT" \
             "$OUT/.config" \
-            "$SRC/arch/arm64/configs/msm8953.config" \
-            "$SRC/arch/arm64/configs/xiaomi-ysl.config" \
+            "$OUT/msm8953.filtered.config" \
+            "$OUT/xiaomi-ysl.filtered.config" \
             "$GITHUB_WORKSPACE/ysl-713-radio.fragment"
 
           "$SRC/scripts/config" --file "$OUT/.config" --enable MODULES
@@ -124,7 +130,9 @@ jobs:
             AUDIT AUDITSYSCALL SECURITY SECURITY_SELINUX SECURITY_NETWORK \
             FUSE_FS OVERLAY_FS PSI \
             ANDROID_BINDER_IPC ANDROID_BINDERFS \
-            LEDS_AW2013 QCOM_WCNSS_CTRL QCOM_WCNSS_PIL \
+            LEDS_AW2013 CHARGER_QCOM_SMBCHG QCOM_SPMI_VADC \
+            THERMAL_GOV_FAIR_SHARE THERMAL_GOV_POWER_ALLOCATOR \
+            QCOM_WCNSS_CTRL QCOM_WCNSS_PIL \
             QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD \
             QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS \
             QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS \
@@ -154,7 +162,8 @@ jobs:
             BLK_DEV_DM DM_VERITY EROFS_FS EXT4_FS F2FS_FS FS_ENCRYPTION \
             AUDIT AUDITSYSCALL SECURITY SECURITY_SELINUX SECURITY_NETWORK \
             FUSE_FS OVERLAY_FS PSI ANDROID_BINDER_IPC ANDROID_BINDERFS \
-            LEDS_AW2013 \
+            LEDS_AW2013 CHARGER_QCOM_SMBCHG QCOM_SPMI_VADC \
+            THERMAL_GOV_FAIR_SHARE THERMAL_GOV_POWER_ALLOCATOR \
             QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS \
             QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD \
             QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS \
