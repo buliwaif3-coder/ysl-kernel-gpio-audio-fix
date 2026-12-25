@@ -1,0 +1,68 @@
+name: Audit RR 4.19 vendor for Linux 7.1.3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/audit-rr-vendor.yml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y brotli e2fsprogs python3 git
+      - name: Download exact RR vendor payload and transfer list
+        env:
+          VENDOR_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.RR.br
+          LIST_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.list
+        run: |
+          curl -fL --retry 5 "$VENDOR_URL" -o vendor.new.dat.RR.br
+          curl -fL --retry 5 "$LIST_URL" -o vendor.transfer.list
+          echo "Expected SHA256: 908f94ea5d5c2d8ce1b033a05c87331ecac36236cdeaad99464465e8b50a84ad"
+          echo "Actual SHA256:   $(sha256sum vendor.new.dat.RR.br | cut -d' ' -f1)"
+          echo "File size: $(stat -c%s vendor.new.dat.RR.br)"
+          test "$(sha256sum vendor.new.dat.RR.br | cut -d' ' -f1)" = "908f94ea5d5c2d8ce1b033a05c87331ecac36236cdeaad99464465e8b50a84ad"
+      - name: Decompress and reconstruct vendor image
+        run: |
+          brotli -d vendor.new.dat.RR.br -o vendor.new.dat
+          git clone --depth 1 https://github.com/xpirt/sdat2img.git
+          python3 sdat2img/sdat2img.py vendor.transfer.list vendor.new.dat vendor_rr.img
+          file vendor_rr.img
+          ls -lh vendor_rr.img
+      - name: Inspect filesystem and collect vendor modules
+        run: |
+          set -e
+          mkdir -p audit vendor_extract
+          blkid -p vendor_rr.img | tee audit/filesystem.txt || true
+          file vendor_rr.img | tee -a audit/filesystem.txt
+          if debugfs -R 'stats' vendor_rr.img > audit/ext4-stats.txt 2>&1; then
+            debugfs -R 'ls -p /lib/modules' vendor_rr.img > audit/modules-list.txt 2>&1 || true
+            debugfs -R 'ls -p /vendor/lib/modules' vendor_rr.img >> audit/modules-list.txt 2>&1 || true
+            debugfs -R 'ls -p /lib/modules/4.19.325' vendor_rr.img >> audit/modules-list.txt 2>&1 || true
+            mkdir -p vendor_extract/lib/modules vendor_extract/vendor/lib/modules
+            debugfs -R 'rdump /lib/modules vendor_extract/lib/modules' vendor_rr.img >/dev/null 2>&1 || true
+            debugfs -R 'rdump /vendor/lib/modules vendor_extract/vendor/lib/modules' vendor_rr.img >/dev/null 2>&1 || true
+          else
+            echo "Image is not readable as ext4 with debugfs; filesystem may be EROFS or another format." >> audit/filesystem.txt
+          fi
+          find vendor_extract -type f -name '*.ko' -print0 | while IFS= read -r -d '' f; do
+            printf '\n### %s\n' "$f" >> audit/module-vermagic.txt
+            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\.19\.' >> audit/module-vermagic.txt || true
+          done
+          echo "=== Filesystem ==="
+          cat audit/filesystem.txt
+          echo "=== Module paths ==="
+          cat audit/modules-list.txt || true
+          echo "=== Module vermagic ==="
+          cat audit/module-vermagic.txt || true
+      - name: Upload audit report and extracted modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: RR-4.19-vendor-audit
+          path: |
+            audit/
+            vendor_extract/
+          if-no-files-found: error
