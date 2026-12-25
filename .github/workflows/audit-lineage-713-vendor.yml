@@ -276,16 +276,16 @@ jobs:
               for payload in payloads:
                   for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
                       print(name + "_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
-              for match in re.finditer(rb"Linux version [^\\x00\\n]{1,180}", b):
+              for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", b):
                   print(name + "_WHOLE_IMAGE_KERNEL_STRING_OFFSET=" + str(match.start()) + " " + match.group(0).decode("ascii", "replace"))
-              arm64_offsets = [m.start() for m in re.finditer(re.escape(b"ARM\\x64"), b)]
+              arm64_offsets = [m.start() for m in re.finditer(re.escape(b"ARM\x64"), b)]
               print(f"{name}: arm64_image_magic_offsets={arm64_offsets[:40]} count={len(arm64_offsets)}")
-              gzip_offsets = [m.start() for m in re.finditer(b"\\x1f\\x8b\\x08", b)]
+              gzip_offsets = [m.start() for m in re.finditer(b"\x1f\x8b\x08", b)]
               print(f"{name}: gzip_stream_offsets={gzip_offsets[:40]} count={len(gzip_offsets)}")
               for offset in gzip_offsets:
                   try:
                       payload = gzip.decompress(b[offset:])
-                      for match in re.finditer(rb"Linux version [^\\x00\\n]{1,180}", payload):
+                      for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
                           print(name + "_APPENDED_GZIP_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
                   except Exception:
                       pass
@@ -294,7 +294,7 @@ jobs:
               echo "=== $name extracted payload types ==="
               file "$name-kernel.bin" "$name-ramdisk.bin" "$name-dtb.bin"
               echo "=== $name kernel identity ==="
-              strings -a "$name-kernel.bin" | grep -Ei 'Linux version|lk2nd|7\\.1\\.3|4\\.19\\.' | head -50 || true
+              strings -a "$name-kernel.bin" | grep -Ei 'Linux version|lk2nd|7\.1\.3|4\.19\.' | head -50 || true
               echo "=== $name DTB identity ==="
               strings -a "$name-dtb.bin" | grep -Ei 'lk2nd|msm8953|xiaomi,ysl|Linux version' | head -50 || true
               case "$(file -b "$name-ramdisk.bin")" in
