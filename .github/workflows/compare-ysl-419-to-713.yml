@@ -147,6 +147,15 @@ jobs:
               echo "--- $d ---"
               find "$d" -maxdepth 2 -type f 2>/dev/null | grep -Ei 'qcom|smb|fg|battery|charger|thermal|spmi|Kconfig|Makefile' | sort | head -300 || true
             done
+            echo "=== Target PMI8950 PMIC fuel-gauge and charger definitions ==="
+            rg -n -B8 -A45 'pmi8950_fg|pmi8950_smbcharger|pmi8950-fg|qpnp-fg|qpnp-smbcharger' "$NEW/arch/arm64/boot/dts/qcom" "$NEW/drivers/power/supply" "$NEW/drivers/mfd" 2>/dev/null | head -600 || true
+            echo "=== Target Qualcomm SMB charger driver binding and Kconfig ==="
+            grep -n -B6 -A35 'config CHARGER_QCOM_SMBCHG' "$NEW/drivers/power/supply/Kconfig" || true
+            rg -n -B8 -A24 'of_device_id|compatible|qcom,qpnp|pmi8950|pmi8994|smbcharger' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/pmi8994_fg.c" 2>/dev/null | head -500 || true
+            echo "=== Target battery simple-battery limits ==="
+            grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
+            echo "=== Target YSL charging limit properties ==="
+            rg -n -i 'charge-full-design|constant-charge-current|max-charge|charge-current|fastchg|float-voltage|fg-' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts" "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" "$NEW/arch/arm64/boot/dts/qcom/pmi8950.dtsi" 2>/dev/null | head -300 || true
             echo "=== Target battery and charger Kconfig symbols ==="
             rg -n -i 'config .*?(BATTERY|CHARGER|QCOM_FG|SMB|SPMI_VADC|THERMAL_GOV_FAIR_SHARE)' "$NEW/drivers/power" "$NEW/drivers/thermal" 2>/dev/null | head -400 || true
             echo "=== 4.19 YSL battery and charger device-tree bindings ==="
