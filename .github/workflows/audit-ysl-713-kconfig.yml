@@ -173,7 +173,9 @@ jobs:
             cp "$COMMON" msm8953-xiaomi-common.dtsi.audit
             echo "=== MSM8953 Xiaomi common DTSI critical nodes ==="
             grep -niE 'compatible|model|memory|reserved-memory|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|llcc|ocmem|command-db|interconnect' "$COMMON" || true
-            echo "=== USB gadget and rmnet Kconfig/Makefile source inventory ==="\n          for f in "$SRC/drivers/usb/gadget/Kconfig" "$SRC/drivers/usb/gadget/Makefile" "$SRC/drivers/usb/gadget/function/Kconfig" "$SRC/drivers/usb/gadget/function/Makefile" "$SRC/drivers/net/ethernet/qualcomm/rmnet/Kconfig" "$SRC/drivers/net/ethernet/qualcomm/rmnet/Makefile"; do [ -f "$f" ] && { echo "===== $f ====="; grep -niE "config USB|config RMNET|diag|rmnet|cser|gsi|function|obj-\$\(" "$f" | head -200 || true; }; done | tee usb-rmnet-source-audit.txt\n          SOC="$SRC/arch/arm64/boot/dts/qcom/msm8953.dtsi"
+            echo "=== USB gadget and rmnet Kconfig/Makefile source inventory ==="
+          for f in "$SRC/drivers/usb/gadget/Kconfig" "$SRC/drivers/usb/gadget/Makefile" "$SRC/drivers/usb/gadget/function/Kconfig" "$SRC/drivers/usb/gadget/function/Makefile" "$SRC/drivers/net/ethernet/qualcomm/rmnet/Kconfig" "$SRC/drivers/net/ethernet/qualcomm/rmnet/Makefile"; do [ -f "$f" ] && { echo "===== $f ====="; grep -niE "config USB|config RMNET|diag|rmnet|cser|gsi|function|obj-\$\(" "$f" | head -200 || true; }; done | tee usb-rmnet-source-audit.txt
+          SOC="$SRC/arch/arm64/boot/dts/qcom/msm8953.dtsi"
             test -s "$SOC"
             cp "$SOC" msm8953.dtsi.audit
             echo "=== MSM8953 SoC DTS sound, camera, display and WCNSS nodes ==="
