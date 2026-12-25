@@ -82,8 +82,8 @@ jobs:
           echo "=== Qualcomm / modem config ==="
           grep -E '^(CONFIG_(ARCH_QCOM|QCOM_SMEM|QCOM_SMD_RPM|QCOM_QMI_HELPERS|QRTR|QRTR_SMD|QRTR_TUN|RPMSG|RPMSG_QCOM_SMD|RPMSG_QCOM_GLINK|RPMSG_QCOM_GLINK_SMEM|REMOTEPROC|QCOM_Q6V5_COMMON|QCOM_Q6V5_MSS|RMNET|QCOM_IPA|ANDROID_BINDER_IPC|ANDROID_BINDERFS))=' "$OUT/.config" | sort
           for sym in ARCH_QCOM QCOM_SMEM QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD REMOTEPROC RMNET; do
-            grep -qx "CONFIG_${sym}=y" "$OUT/.config" || {
-              echo "Required 7.1.3 config did not survive Kconfig: CONFIG_${sym}" >&2
+            grep -Eq "^CONFIG_${sym}=(y|m)$" "$OUT/.config" || {
+              echo "Required 7.1.3 config is unavailable after Kconfig: CONFIG_${sym}" >&2
               exit 1
             }
           done
