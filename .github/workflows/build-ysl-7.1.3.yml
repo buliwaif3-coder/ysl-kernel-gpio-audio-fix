@@ -134,6 +134,7 @@ jobs:
           # Include first-stage mount, dynamic-partition, filesystem,
           # encryption, Binder, USB/ADB and pstore requirements.
           for sym in \
+            MODULE_UNLOAD MODVERSIONS SMP PREEMPT \
             SOUND SND SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
             SND_SOC_LPASS_APQ8016 SND_SOC_APQ8016_SBC \
             SND_SOC_QDSP6_Q6VOICE SND_SOC_QDSP6_Q6VOICE_DAI SND_SOC_AW8738 \
@@ -168,7 +169,7 @@ jobs:
 
           # These are assertions after Kconfig resolution, not requests that can silently disappear.
           for sym in \
-            ARCH_QCOM DEVTMPFS DEVTMPFS_MOUNT MODULES \
+            ARCH_QCOM DEVTMPFS DEVTMPFS_MOUNT MODULES MODULE_UNLOAD MODVERSIONS SMP PREEMPT \
             PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM \
             SOUND SND SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
             SND_SOC_LPASS_APQ8016 SND_SOC_APQ8016_SBC \
