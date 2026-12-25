@@ -98,7 +98,7 @@ jobs:
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/target-src/linux-7.1.3-main"
           OUT="$GITHUB_WORKSPACE/out-ysl-7.1.3"
-          make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1             CROSS_COMPILE=aarch64-linux-gnu- -j2             Image.gz arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dtb
+          make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1             CROSS_COMPILE=aarch64-linux-gnu- -j2             Image.gz qcom/msm8953-xiaomi-ysl.dtb
           IMAGE="$OUT/arch/arm64/boot/Image.gz"
           DTB="$OUT/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dtb"
           test -s "$IMAGE"
