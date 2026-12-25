@@ -142,6 +142,17 @@ jobs:
             rg -n -i 'kgsl-3d0|msm_fb_type|msm_fb|fb0|/dev/ion|ion_alloc|ION_IOC' "$NEW/drivers/gpu" "$NEW/drivers/video" "$NEW/drivers/staging" 2>/dev/null | head -300 || true
             echo "=== Target Qualcomm RMNET / IPA / USB diagnostic function sources ==="
             find "$NEW/drivers/net" "$NEW/drivers/usb/gadget/function" -type f 2>/dev/null | grep -Ei 'rmnet|ipa|diag|gsi|cser' | sort | head -400 || true
+            echo "=== 4.19 and 7.1.3 power-supply / battery / thermal driver inventory ==="
+            for d in "$OLD/drivers/power/supply" "$OLD/drivers/thermal" "$NEW/drivers/power/supply" "$NEW/drivers/thermal"; do
+              echo "--- $d ---"
+              find "$d" -maxdepth 2 -type f 2>/dev/null | grep -Ei 'qcom|smb|fg|battery|charger|thermal|spmi|Kconfig|Makefile' | sort | head -300 || true
+            done
+            echo "=== Target battery and charger Kconfig symbols ==="
+            rg -n -i 'config .*?(BATTERY|CHARGER|QCOM_FG|SMB|SPMI_VADC|THERMAL_GOV_FAIR_SHARE)' "$NEW/drivers/power" "$NEW/drivers/thermal" 2>/dev/null | head -400 || true
+            echo "=== 4.19 YSL battery and charger device-tree bindings ==="
+            rg -n -i 'fuel.?gauge|battery|smb|charger|qcom,.*fg|qcom,.*smb|thermal' "$OLD/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl" "$OLD/arch/arm64/boot/dts/vendor/qcom/mi8953/common" 2>/dev/null | head -300 || true
+            echo "=== Target YSL battery and charger nodes ==="
+            rg -n -i 'fuel.?gauge|battery|smb|charger|qcom,.*fg|qcom,.*smb|thermal' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts" "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" "$NEW/arch/arm64/boot/dts/qcom/msm8953.dtsi" 2>/dev/null | head -300 || true
             echo "=== Exact YSL device compatible definitions ==="
             for pattern in 'samsung,s5k3p8sp' 'awinic,aw8738' 'xiaomi,ysl-panel' 'qcom,wcn3620' 'xiaomi-ysl'; do
               echo "--- $pattern ---"
