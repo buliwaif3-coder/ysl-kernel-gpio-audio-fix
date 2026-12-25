@@ -59,11 +59,34 @@ jobs:
 
           # Linux 7.1.3 ships dedicated MSM8953 and Xiaomi YSL fragments.
           # Merge them in order; do not import the incompatible 4.19 .config.
+          cat > "$GITHUB_WORKSPACE/ysl-713-radio.fragment" <<'EOF'
+          CONFIG_QCOM_SMEM=y
+          CONFIG_QCOM_SMD_RPM=y
+          CONFIG_QCOM_QMI_HELPERS=y
+          CONFIG_QRTR=y
+          CONFIG_QRTR_SMD=y
+          CONFIG_QRTR_TUN=y
+          CONFIG_RPMSG=y
+          CONFIG_RPMSG_QCOM_SMD=y
+          CONFIG_RPMSG_QCOM_GLINK=y
+          CONFIG_RPMSG_QCOM_GLINK_SMEM=y
+          CONFIG_REMOTEPROC=y
+          CONFIG_QCOM_Q6V5_COMMON=y
+          CONFIG_QCOM_Q6V5_MSS=y
+          CONFIG_QCOM_SMP2P=y
+          CONFIG_QCOM_SMEM_STATE=y
+          CONFIG_QCOM_SYSMON=y
+          CONFIG_INTERCONNECT=y
+          CONFIG_RMNET=y
+          CONFIG_QCOM_IPA=y
+          CONFIG_ANDROID_BINDER_IPC=y
+          CONFIG_ANDROID_BINDERFS=y
+          EOF
           "$SRC/scripts/kconfig/merge_config.sh" -m -O "$OUT" \
             "$OUT/.config" \
             "$SRC/arch/arm64/configs/msm8953.config" \
             "$SRC/arch/arm64/configs/xiaomi-ysl.config" \
-            "$GITHUB_WORKSPACE/build-config/ysl-713-radio.fragment"
+            "$GITHUB_WORKSPACE/ysl-713-radio.fragment"
 
           "$SRC/scripts/config" --file "$OUT/.config" --enable MODULES
           "$SRC/scripts/config" --file "$OUT/.config" --enable DEVTMPFS
