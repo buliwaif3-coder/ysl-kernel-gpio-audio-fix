@@ -14,6 +14,14 @@
 - Golden 4.19 source: `Mika-Room/mi8953-kernel`, commit `1d8096f7bdf225da6bce5bece7020f1ee350060e`.
 - RR vendor audit reconstructed the exact vendor EROFS from the RR release assets.
 
+## Confirmed LineageOS boot/recovery payload identity
+
+The release assets `boot.img` (SHA-256 `9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a`) and `recovery.img` (SHA-256 `43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e`) were inspected separately from the RR port target.
+
+Both contain the same 353,336-byte kernel payload, and its strings identify `lk2nd-msm8953` / `lk2nd_init()`. No `Linux version 7.1.3` identity was found in either extracted kernel payload. The adjacent legacy boot-image DTB was initially mislabelled as a ramdisk by the audit parser; the parser has now been corrected to distinguish legacy v0-v2 fields from v3-v4 headers and to extract kernel, ramdisk, second stage and DTB at their correct offsets.
+
+**Conclusion:** these paired LineageOS release images are lk2nd-stage images, not a Linux 7.1.3 kernel boot image. Seeing `lk2nd-msm8953` on screen after using one of these images is therefore expected and does not prove that Linux 7.1.3 itself started. This finding does not by itself identify the contents of any separately repacked `YSL-Linux-7.1.3-YSL-Radio-FIXED.zip`; that ZIP must be inspected independently before attributing its boot failure.
+
 ## Corrected configuration and device-tree items
 
 The no-compile Kconfig resolution now promotes parent frameworks as well as leaf drivers to built-in. It checks, among other items:
