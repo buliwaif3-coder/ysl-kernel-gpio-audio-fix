@@ -148,6 +148,18 @@ jobs:
             find vendor_extract -type f | grep -Ei 'a506_zap|wcnss|mpss|modem.*(mdt|mbn)|venus|adsp|ipa|q6' | sort | head -300 || true
           } | tee audit/hal/vendor-fstab-usb-modules-firmware.txt
 
+      - name: Upload compact HAL interface audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: RR-vendor-HAL-kernel-ABI-audit
+          path: audit/hal/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Print compact HAL interface audit
+        run: |
+          cat audit/hal/vendor-hal-kernel-interfaces.txt
+          cat audit/hal/vendor-fstab-usb-modules-firmware.txt
+
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
         with:
