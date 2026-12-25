@@ -170,37 +170,16 @@ jobs:
         run: |
           set -euo pipefail
           {
-            find vendor_extract/lib vendor_extract/lib64 -type f 2>/dev/null | grep -Ei '/(audio\.primary|libaudio|libqcompost|libqcomvoice|libaudioroute|libmixer|libq6).*\.so        uses: actions/upload-artifact@v4
-        with:
-          name: RR-vendor-HAL-kernel-ABI-audit
-          path: audit/hal/
-          if-no-files-found: error
-          retention-days: 30
-      - name: Print compact HAL interface audit
-        run: |
-          cat audit/hal/vendor-hal-kernel-interfaces.txt
-          cat audit/hal/vendor-fstab-usb-modules-firmware.txt
-          cat audit/hal/vendor-all-hal-abi.txt
-          cat audit/hal/vendor-audio-mixer-controls.txt
-
-      - name: Upload audit report and extracted modules
-        uses: actions/upload-artifact@v4
-        with:
-          name: RR-4.19-vendor-audit-erofs
-          path: |
-            audit/
-            vendor_extract/
-            direct_vendor_extract/
-            vendor_direct.img
-            vendor-sha256.txt
-            vendor-transfer-list-head.txt
-            vendor-input-sizes.txt
-          if-no-files-found: error
- | sort | while read -r f; do
-              echo "===== $f ====="
-              strings -a "$f" | grep -Eai 'SLIMBUS|MI2S|PCM_RX|PCM_TX|AFE|ADM|ASM|Q6VOICE|VOICE_(RX|TX)|BT[_ -]?(SCO|HFP)|SCO|HFP|SPKR|SPEAKER|HEADSET|EARPIECE|HANDSET|MIC|MIXER|SND_DEVICE|AUDIO_(RX|TX)|PRI_MI2S|SEC_MI2S|QUAT_MI2S|TERT_MI2S|TDM' | sort -u | head -300 || true
+            find vendor_extract/lib vendor_extract/lib64 -type f -name '*.so' 2>/dev/null | sort | while read -r f; do
+              case "$f" in
+                */audio.primary*|*/libaudio*|*/libqcompost*|*/libqcomvoice*|*/libaudioroute*|*/libmixer*|*/libq6*)
+                  echo "===== $f ====="
+                  strings -a "$f" | grep -Eai 'SLIMBUS|MI2S|PCM_RX|PCM_TX|AFE|ADM|ASM|Q6VOICE|VOICE_(RX|TX)|BT[_ -]?(SCO|HFP)|SCO|HFP|SPKR|SPEAKER|HEADSET|EARPIECE|HANDSET|MIC|MIXER|SND_DEVICE|AUDIO_(RX|TX)|PRI_MI2S|SEC_MI2S|QUAT_MI2S|TERT_MI2S|TDM' | sort -u | head -300 || true
+                  ;;
+              esac
             done
           } | tee audit/hal/vendor-audio-mixer-controls.txt
+
       - name: Upload compact HAL interface audit
         uses: actions/upload-artifact@v4
         with:
