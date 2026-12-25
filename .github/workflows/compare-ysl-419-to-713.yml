@@ -21,7 +21,8 @@ jobs:
           ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
           fetch-depth: 1
           path: baseline-4.19-source
-\n      - name: Fetch exact baseline and target
+
+      - name: Fetch exact baseline and target
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip file ripgrep
@@ -132,7 +133,8 @@ jobs:
             grep -E '^CONFIG_(MSM_CAMERA|MSM_KGSL|KGSL|ION|SND_SOC|SND_SOC_QCOM|SND_SOC_QDSP6|USB_CONFIGFS|USB_F_DIAG|USB_F_RMNET|RMNET|QCOM_IPA)' "$GITHUB_WORKSPACE/running-4.19.config" 2>/dev/null || true
           } | tee source-port-compatibility-audit.txt
           sha256sum source-port-compatibility-audit.txt > source-port-compatibility-audit.sha256
-\n      - name: Upload comparison inventory
+
+      - name: Upload comparison inventory
         uses: actions/upload-artifact@v4
         with:
           name: ysl-419-vs-713-radio-inventory
