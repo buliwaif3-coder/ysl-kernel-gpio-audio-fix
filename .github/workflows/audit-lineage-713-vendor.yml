@@ -165,6 +165,21 @@ jobs:
             fi
           } | tee audit/hal/vendor-240mb-shrink-test.txt
 
+      - name: Inspect original Lineage installer and partition update requirements
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o updater-script "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/updater-script"
+          curl -fL --retry 3 -o system.transfer.list "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/system.transfer.list"
+          {
+            echo "=== Original updater-script ==="
+            cat updater-script
+            echo "=== Dynamic partition / retrofit assertions ==="
+            grep -niE 'dynamic|retrofit|super|fastbootd|mapper|block_image_update|system|vendor|boot' updater-script || true
+            echo "=== system.transfer.list header and operation summary ==="
+            head -n 12 system.transfer.list
+            awk 'NR>4 {op=$1; count[op]++} END {for (op in count) print op,count[op]}' system.transfer.list | sort
+          } | tee audit/hal/lineage-installer-and-partition-audit.txt
+
       - name: Upload 240MB resized vendor candidate (NOT FLASHABLE)
         if: hashFiles('vendor-240mb-fit.ok') != ''
         uses: actions/upload-artifact@v4
@@ -274,6 +289,7 @@ jobs:
           cat audit/hal/vendor-mixer-controls.txt
           cat audit/hal/vendor-mainline-stack-summary.txt
           cat audit/hal/vendor-240mb-shrink-test.txt
+          cat audit/hal/lineage-installer-and-partition-audit.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
