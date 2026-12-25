@@ -84,6 +84,25 @@ jobs:
           make -C "$SRC" O="$OUT" ARCH=arm64 olddefconfig
           cp "$OUT/.config" resolved.config
 
+          # Resolve parent frameworks and optional DRM dependencies separately.
+          # This is Kconfig evaluation only; it does not compile kernel objects.
+          TESTOUT="$GITHUB_WORKSPACE/out-audit-builtin-test"
+          mkdir -p "$TESTOUT"
+          cp "$OUT/.config" "$TESTOUT/.config"
+          for sym in SOUND SND SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 \
+            MEDIA_SUPPORT VIDEO_DEV VIDEO_QCOM_CAMSS \
+            BT BT_QCOMSMD DRM_KMS_HELPER DRM_MSM QCOM_Q6V5_ADSP; do
+            "$SRC/scripts/config" --file "$TESTOUT/.config" --enable "$sym"
+          done
+          "$SRC/scripts/config" --file "$TESTOUT/.config" --disable QCOM_OCMEM
+          "$SRC/scripts/config" --file "$TESTOUT/.config" --disable QCOM_LLCC
+          "$SRC/scripts/config" --file "$TESTOUT/.config" --set-str LOCALVERSION "-ysl-713-device"
+          "$SRC/scripts/config" --file "$TESTOUT/.config" --disable LOCALVERSION_AUTO
+          make -C "$SRC" O="$TESTOUT" ARCH=arm64 olddefconfig
+          cp "$TESTOUT/.config" resolved-builtin-test.config
+          make -s -C "$SRC" O="$TESTOUT" ARCH=arm64 kernelrelease | tee builtin-test-kernelrelease.txt
+          grep -E '^(CONFIG_(SOUND|SND|SND_SOC|SND_SOC_QCOM|SND_SOC_QDSP6|MEDIA_SUPPORT|VIDEO_DEV|VIDEO_QCOM_CAMSS|BT|BT_QCOMSMD|DRM_KMS_HELPER|DRM_MSM|QCOM_OCMEM|QCOM_LLCC|QCOM_Q6V5_ADSP|USB|USB_DWC3|USB_DWC3_QCOM|USB_GADGET|USB_CONFIGFS|USB_CONFIGFS_F_ADB|MMC|MMC_SDHCI|MMC_SDHCI_MSM|BLK_DEV_DM|DM_LINEAR|DM_VERITY|EROFS_FS|EXT4_FS|F2FS_FS|TMPFS|PROC_FS|SYSFS|SECURITY|SECURITY_SELINUX|ANDROID_BINDER_IPC|ANDROID_BINDERFS|PSTORE|PSTORE_RAM|PSTORE_CONSOLE|MSM_KGSL|QCOM_KGSL|KGSL|I2C|I2C_QUP|SPI|GPIOLIB|REGULATOR|THERMAL|CPU_FREQ|CPUFREQ_DT|DEVFREQ|INTERCONNECT_QCOM_MSM8953|CHARGER_QCOM_SMBCHG|BATTERY_QCOM_FG))=' resolved-builtin-test.config | sort | tee builtin-test-key-options.txt || true
+
           python3 - <<'PY'
           import pathlib, re
           src = pathlib.Path("source/linux-7.1.3-main")
