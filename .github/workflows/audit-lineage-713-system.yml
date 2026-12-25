@@ -54,7 +54,7 @@ jobs:
             echo "=== System filesystem and size ==="
             cat system-fs-type.txt system-filesystem.txt system-image-size.txt system-extracted-size.txt
             echo "=== System build properties ==="
-            find system_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\\.(build\\.version\\.(release|sdk)|product\\.device|product\\.name|vndk\\.version|product\\.first_api_level)|ro\\.system\\.build\\.version\\.sdk|ro\\.product\\.cpu\\.abi)=' {} \\; 2>/dev/null || true
+            find system_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\.(build\.version\.(release|sdk)|product\.device|product\.name|vndk\.version|product\.first_api_level)|ro\.system\.build\.version\.sdk|ro\.product\.cpu\.abi)=' {} \; 2>/dev/null || true
             echo "=== VINTF files and hardware service declarations ==="
             find system_extract -type f -path '*/vintf/*' -print | sort
             grep -RInaE 'camera|graphics|composer|audio|health|power|bluetooth|gnss|sensors|light|usb' system_extract/etc/vintf system_extract/system/etc/vintf 2>/dev/null | head -500 || true
