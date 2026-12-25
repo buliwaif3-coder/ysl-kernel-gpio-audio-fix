@@ -1,6 +1,11 @@
 name: Audit YSL Linux 7.1.3 Kconfig (NO KERNEL BUILD)
 
 on:
+  push:
+    branches:
+      - port-ysl-419-to-713-radio
+    paths:
+      - ".github/workflows/audit-ysl-713-kconfig.yml"
   workflow_dispatch:
 
 permissions:
