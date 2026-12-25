@@ -103,11 +103,11 @@ jobs:
               if m: cfg[m.group(1) or m.group(3)] = m.group(2) or "n"
           with out.open("w") as w:
               for s in symbols:
-                  w.write(f"\\n===== {s}: defined={s in definitions}, resolved={cfg.get(s,'<absent>')} =====\\n")
+                  w.write(f"\n===== {s}: defined={s in definitions}, resolved={cfg.get(s,'<absent>')} =====\n")
                   for f,i,lines in definitions.get(s,[]):
                       lo=max(0,i-2); hi=min(len(lines),i+22)
-                      w.write(f"--- {f.relative_to(src)}:{i+1} ---\\n")
-                      w.write("\\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi))+"\\n")
+                      w.write(f"--- {f.relative_to(src)}:{i+1} ---\n")
+                      w.write("\n".join(f"{j+1}: {lines[j]}" for j in range(lo,hi))+"\n")
           PY
           {
             echo "=== Resolved critical symbols ==="
@@ -142,13 +142,13 @@ jobs:
             echo "=== Critical YSL hardware declarations ==="
             grep -niE 'compatible|model|memory|reserved-memory|chosen|bootargs|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound_card|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|interconnect' "$DTS" || true
             echo "=== Candidate MSM8953 common DTSI files ==="
-            find "$SRC/arch/arm64/boot/dts" -type f \\( -iname "*8953*common*" -o -iname "*xiaomi*common*" \\) -print | sort || true
+            find "$SRC/arch/arm64/boot/dts" -type f ( -iname "*8953*common*" -o -iname "*xiaomi*common*" ) -print | sort || true
             echo "=== Referenced include files ==="
             python3 - "$DTS" <<'PY'
           import pathlib,re,sys
           d=pathlib.Path(sys.argv[1])
           roots=[d.parent,d.parent.parent]
-          for inc in re.findall(r'^#include\\s+"([^"]+)"',d.read_text(errors="replace"),re.M):
+          for inc in re.findall(r'^#include\s+"([^"]+)"',d.read_text(errors="replace"),re.M):
               found=[(r/inc).resolve() for r in roots if (r/inc).exists()]
               print(f"{inc}: {found[0] if found else 'NOT FOUND in DTS include roots'}")
           PY
