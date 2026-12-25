@@ -1,0 +1,85 @@
+name: Inspect YSL vendor radio stack
+
+on:
+  push:
+    branches:
+      - inspect-yls-ril-vendor
+    paths:
+      - ".github/workflows/inspect-yls-ril-vendor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release vendor payload
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y brotli e2fsprogs
+          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.br" -o vendor.new.dat.br
+          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.list" -o vendor.transfer.list
+          sha256sum vendor.new.dat.br vendor.transfer.list
+          brotli -d vendor.new.dat.br -o vendor.new.dat
+      - name: Reconstruct and inspect vendor image
+        run: |
+          python3 - <<'PY'
+          import os
+          lines = open("vendor.transfer.list", encoding="utf-8").read().splitlines()
+          version = int(lines[0])
+          total_blocks = int(lines[1])
+          if version < 2:
+              raise SystemExit(f"Unsupported transfer-list version: {version}")
+          image_size = total_blocks * 4096
+          with open("vendor.img", "wb") as out:
+              out.truncate(image_size)
+              with open("vendor.new.dat", "rb") as data:
+                  for line in lines[4:]:
+                      p = line.split()
+                      if not p or p[0] != "new":
+                          continue
+                      nums = list(map(int, p[1:]))
+                      count = nums[0]
+                      if count != len(nums) - 1 or count % 2:
+                          raise SystemExit(f"Malformed new range: {line[:160]}")
+                      for i in range(1, len(nums), 2):
+                          start, end = nums[i], nums[i+1]
+                          if end < start or end > total_blocks:
+                              raise SystemExit(f"Invalid block range: {start}:{end}")
+                          n = (end - start) * 4096
+                          chunk = data.read(n)
+                          if len(chunk) != n:
+                              raise SystemExit("Payload ended before transfer list")
+                          out.seek(start * 4096)
+                          out.write(chunk)
+                  if data.read(1):
+                      raise SystemExit("Payload has unused trailing bytes")
+          print(f"transfer-list version={version}, blocks={total_blocks}, image_bytes={image_size}")
+          PY
+          mkdir vendor_root
+          debugfs -R "rdump / vendor_root" vendor.img > debugfs-rdump.log 2>&1
+          find vendor_root -type f | sort > vendor-file-list.txt
+          grep -Ei '/(bin|sbin|lib|lib64|etc)/.*(ril|radio|qcril|qmi|ims|modem|init.*(qcom|radio)|rc$)' vendor-file-list.txt > radio-file-candidates.txt || true
+          mkdir -p radio-review
+          while IFS= read -r f; do
+            [ -f "$f" ] || continue
+            case "$f" in
+              *.rc|*.xml|*.conf|*.prop|*.sh|*.json|*.ini)
+                mkdir -p "radio-review/$(dirname "$f")"
+                cp "$f" "radio-review/$f"
+                ;;
+            esac
+          done < radio-file-candidates.txt
+          grep -RInaE 'rild|qcril|radio|qmi|ims|vendor\.qti\.hardware\.radio|android\.hardware\.radio' vendor_root/etc vendor_root/bin vendor_root/etc/init 2>/dev/null > radio-string-hits.txt || true
+          tar -czf ysl-vendor-radio-review.tar.gz radio-review radio-file-candidates.txt radio-string-hits.txt vendor-file-list.txt debugfs-rdump.log
+      - name: Upload inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: ysl-vendor-radio-inspection
+          path: |
+            ysl-vendor-radio-review.tar.gz
+            radio-file-candidates.txt
+            radio-string-hits.txt
+            vendor-file-list.txt
+            debugfs-rdump.log
