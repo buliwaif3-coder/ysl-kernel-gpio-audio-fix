@@ -1,0 +1,48 @@
+name: Audit legacy RR 4.19 ABI against YSL Linux 7.1.3 (NO BUILD)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/audit-legacy-abi-port.py"
+      - ".github/workflows/audit-legacy-abi-port.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install audit tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends git python3 unzip ripgrep
+      - name: Download exact target 7.1.3 source
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/linux-7.1.3-main.zip" -o target.zip
+          echo "e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d  target.zip" | sha256sum -c -
+          mkdir target
+          unzip -q target.zip -d target
+          test -d target/linux-7.1.3-main
+      - name: Fetch exact golden 4.19 source baseline
+        run: |
+          set -euo pipefail
+          git init golden
+          git -C golden remote add origin https://github.com/Mika-Room/mi8953-kernel.git
+          git -C golden fetch --depth=1 origin 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          git -C golden checkout --detach FETCH_HEAD
+      - name: Compare legacy ABI source inventory
+        run: |
+          set -euo pipefail
+          python3 tools/audit-legacy-abi-port.py golden target/linux-7.1.3-main | tee legacy-abi-source-inventory.txt
+      - name: Upload read-only audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-RR-legacy-ABI-source-inventory-NO-BUILD
+          path: legacy-abi-source-inventory.txt
+          if-no-files-found: error
+          retention-days: 30
