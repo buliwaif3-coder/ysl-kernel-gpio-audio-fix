@@ -150,8 +150,14 @@ jobs:
             echo "=== Target YSL common panel node ==="
             sed -n '155,205p' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" 2>/dev/null || true
             echo "=== RR vendor critical audio controls versus target ASoC source ==="
+            section=""
             while IFS= read -r ctl; do
-              case "$ctl" in ""|\#*|\[* ) continue ;; esac
+              case "$ctl" in
+                "[controls]") section="controls"; continue ;;
+                "[paths]") section="paths"; continue ;;
+                ""|\#*) continue ;;
+              esac
+              [ "$section" = "controls" ] || continue
               if rg -Fq "$ctl" "$NEW/sound/soc/qcom" "$NEW/sound/soc/codecs" 2>/dev/null; then
                 echo "PRESENT: $ctl"
               else
