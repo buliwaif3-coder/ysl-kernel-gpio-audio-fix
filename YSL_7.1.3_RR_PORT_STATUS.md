@@ -68,7 +68,7 @@ This is intentional. A successful kernel compile without these interfaces would 
 
 The LineageOS 24 vendor asset is a different, mainline-oriented stack:
 
-- Its kernel modules report vermagic `7.1.3-msm8953+` (including YSL ILI9881C panel, S5K2XX camera sensor, AW2013, QDSP6/voice, AW8738, WCNSS and IPA modules).
+- Its kernel modules report vermagic `7.1.3-msm8953+` (including YSL ILI9881C panel, S5K2XX camera sensor, AW2013, QDSP6/voice, AW8738, WCNSS and IPA modules). The vermagic also requires `SMP`, `PREEMPT`, `MODULE_UNLOAD` and `MODVERSIONS`; the merged native config initially left `MODVERSIONS` disabled. The pre-build workflow now forces and verifies these flags.
 - It uses generic `audio.primary.default.so`, `gralloc.default.so` and `mapper.minigbm_upstream.so`, not RR's proprietary MSM8953 audio/gralloc/HWC/camera HAL set.
 - Its vendor build API and first API level are 37.
 - The YSL UCM profile exists at `etc/alsa/ucm2/conf.d/xiaomi-ysl/xiaomi-ysl.conf` and selects the Xiaomi/mido HiFi profile, which includes speaker and QDSP6 voice routing controls.
