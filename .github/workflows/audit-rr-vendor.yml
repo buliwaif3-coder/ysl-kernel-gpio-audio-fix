@@ -177,6 +177,7 @@ jobs:
         run: |
           cat audit/hal/vendor-hal-kernel-interfaces.txt
           cat audit/hal/vendor-fstab-usb-modules-firmware.txt
+          cat audit/hal/vendor-all-hal-abi.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
