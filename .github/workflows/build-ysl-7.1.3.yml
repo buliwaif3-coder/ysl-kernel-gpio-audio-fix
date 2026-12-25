@@ -27,14 +27,6 @@ jobs:
         with:
           path: build-config
 
-      - name: Checkout exact golden 4.19 source
-        uses: actions/checkout@v4
-        with:
-          repository: Mika-Room/mi8953-kernel
-          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
-          fetch-depth: 1
-          path: golden-4.19-src
-
       - name: Download exact Linux 7.1.3 source archive
         run: |
           sudo apt-get update
