@@ -14,6 +14,11 @@ jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout project config and port scripts
+        uses: actions/checkout@v4
+        with:
+          path: project-config
+
       - name: Checkout exact golden 4.19 source
         uses: actions/checkout@v4
         with:
@@ -111,7 +116,7 @@ jobs:
             find "$OLD/drivers/video/fbdev/msm" -type f 2>/dev/null | sort | head -300 || true
             rg -n -i 'msm_fb_type|FB_MSM_MDSS|CONFIG_FB_MSM' "$OLD/drivers/video/fbdev/msm" "$NEW/drivers/video" "$NEW/drivers/gpu/drm" 2>/dev/null | head -350 || true
             echo "=== Legacy ABI Kconfig symbols in golden config and target definitions ==="
-            grep -E '^CONFIG_(ION|ION_LEGACY|QCOM_KGSL|QCOM_KGSL_IOMMU|MSM_CAMERA|MSM_CAMERA_SENSOR|FB_MSM|FB_MSM_MDSS|FB_MSM_MDSS_COMMON)=' "$GITHUB_WORKSPACE/running-4.19.config" || true
+            grep -E '^CONFIG_(ION|ION_LEGACY|QCOM_KGSL|QCOM_KGSL_IOMMU|MSM_CAMERA|MSM_CAMERA_SENSOR|FB_MSM|FB_MSM_MDSS|FB_MSM_MDSS_COMMON)=' "$GITHUB_WORKSPACE/project-config/running-4.19.config" || true
             for sym in ION ION_LEGACY QCOM_KGSL QCOM_KGSL_IOMMU MSM_CAMERA MSM_CAMERA_SENSOR FB_MSM FB_MSM_MDSS FB_MSM_MDSS_COMMON; do
               rg -n "^(menu)?config ${sym}$" "$NEW" --glob 'Kconfig' || echo "TARGET KCONFIG MISSING: ${sym}"
             done
