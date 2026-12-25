@@ -90,7 +90,7 @@ jobs:
           find vendor_extract -type d | grep -Ei 'modules|firmware' | sort > audit/module-directories.txt || true
           while IFS= read -r f; do
             [ -n "$f" ] || continue
-            printf '\\n### %s\\n' "$f" >> audit/module-vermagic.txt
+            printf '\n### %s\n' "$f" >> audit/module-vermagic.txt
             modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\\.19\\.|7\\.1\\.' >> audit/module-vermagic.txt || true
           done < audit/modules-list.txt
           echo "=== Filesystem ==="; cat audit/filesystem.txt
@@ -211,7 +211,7 @@ jobs:
               except Exception:
                   pass
           for payload in payloads:
-              for match in re.finditer(rb"Linux version [^\x00\\n]{1,180}", payload):
+              for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
                   print("KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
           PY
             echo "=== Update-binary dynamic partition support strings ==="
