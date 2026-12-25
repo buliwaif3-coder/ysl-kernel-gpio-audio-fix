@@ -158,11 +158,21 @@ jobs:
               e2fsck -fn vendor_lineage_shrunk.img
               echo "shrunk_bytes=$(stat -c %s vendor_lineage_shrunk.img)"
               sha256sum vendor_lineage_shrunk.img
+              touch vendor-240mb-fit.ok
             else
               echo "FIT_240MB=NO"
               echo "minimum_blocks=$blocks"
             fi
           } | tee audit/hal/vendor-240mb-shrink-test.txt
+
+      - name: Upload 240MB resized vendor candidate (NOT FLASHABLE)
+        if: hashFiles('vendor-240mb-fit.ok') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lineage-24-vendor-240MB-candidate-NOT-FLASHABLE
+          path: vendor_lineage_shrunk.img
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Audit radio userspace and modem interfaces
         run: |
