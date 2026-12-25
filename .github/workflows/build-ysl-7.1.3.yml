@@ -64,9 +64,21 @@ jobs:
           new = '"xiaomi,ysl-ili9881c"'
           if s.count(old) != 1:
               raise SystemExit(f"Expected one YSL generic panel compatible, found {s.count(old)}")
-          p.write_text(s.replace(old, new, 1))
+          s = s.replace(old, new, 1)
+
+          # qcom-smbchg's PMI8950 FCC table starts at 1.55 A. The previous
+          # 1.0 A simple-battery limit makes smbchg_charging_set_ilim()
+          # return -EINVAL during probe. 2.0 A is an exact supported table
+          # entry and matches the golden 4.19 YSL charger configuration.
+          old_fcc = "constant-charge-current-max-microamp = <1000000>;"
+          new_fcc = "constant-charge-current-max-microamp = <2000000>;"
+          if s.count(old_fcc) != 1:
+              raise SystemExit(f"Expected one YSL 1A FCC limit, found {s.count(old_fcc)}")
+          s = s.replace(old_fcc, new_fcc, 1)
+          p.write_text(s)
           PY
           grep -Fq '"xiaomi,ysl-ili9881c"' "$DTS"
+          grep -Fq 'constant-charge-current-max-microamp = <2000000>;' "$DTS"
           grep -Fq '"xiaomi,ysl-ili9881c"' "$SRC/drivers/gpu/drm/panel/msm8953-generated/panel-xiaomi-ysl-ili9881c.c"
 
           mkdir -p "$OUT"
