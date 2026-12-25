@@ -110,33 +110,9 @@ jobs:
         run: |
           set -e
           mkdir -p audit/radio
-          find vendor_extract -type f | grep -Ei '/(bin|lib|lib64|etc|firmware)/|\.rc$|\.xml$|\.prop        uses: actions/upload-artifact@v4
-        with:
-          name: RR-4.19-vendor-audit-erofs
-          path: |
-            audit/
-            vendor_extract/
-            direct_vendor_extract/
-            vendor_direct.img
-            vendor-sha256.txt
-            vendor-transfer-list-head.txt
-            vendor-input-sizes.txt
-          if-no-files-found: error
- | grep -Ei 'rild|radio|qmi|qmux|qrtr|rmnet|ims|reference-ril|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|mbn|mcfg|init\.' | sort > audit/radio/radio-files.txt || true
-          find vendor_extract -type f | grep -Ei '(^|/)(init\.[^/]*\.rc|.*manifest.*\.xml|.*compatibility_matrix.*\.xml|build\.prop)        uses: actions/upload-artifact@v4
-        with:
-          name: RR-4.19-vendor-audit-erofs
-          path: |
-            audit/
-            vendor_extract/
-            direct_vendor_extract/
-            vendor_direct.img
-            vendor-sha256.txt
-            vendor-transfer-list-head.txt
-            vendor-input-sizes.txt
-          if-no-files-found: error
- | sort > audit/radio/config-files.txt || true
-          grep -RInaE 'rild|qmi|qmux|qrtr|rmnet|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|vendor\.qti\.hardware\.radio|android\.hardware\.radio' vendor_extract --include='*.rc' --include='*.xml' --include='*.prop' --include='*.conf' > audit/radio/radio-init-references.txt || true
+          find vendor_extract -type f | grep -Ei 'rild|radio|qmi|qmux|qrtr|rmnet|ims|reference-ril|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|mbn|mcfg|init\.' | sort > audit/radio/radio-files.txt || true
+          find vendor_extract -type f \( -name '*.rc' -o -name '*.xml' -o -name '*.prop' -o -name '*.conf' \) | sort > audit/radio/config-files.txt
+          grep -RInaE 'rild|qmi|qmux|qrtr|rmnet|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|vendor.qti.hardware.radio|android.hardware.radio' vendor_extract --include='*.rc' --include='*.xml' --include='*.prop' --include='*.conf' > audit/radio/radio-init-references.txt || true
           echo "=== Radio-related vendor files ==="
           cat audit/radio/radio-files.txt
           echo "=== Radio service and init references ==="
