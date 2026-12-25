@@ -163,6 +163,13 @@ jobs:
             sed -n '730,800p' "$NEW/drivers/power/supply/Kconfig"
             echo "=== Target battery simple-battery limits ==="
             grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
+            echo "=== Exact PMI8950 charger data table ==="
+            grep -n -B25 -A90 'smbchg_pmi8950_data' "$NEW/drivers/power/supply/qcom-smbchg.c" || true
+            echo "=== Exact PMI8950 charger maximum-current constants ==="
+            grep -n -i -B3 -A8 'fastchg.*ma\|max.*chg.*current\|charge.*current.*max\|max.*current.*ua' "$NEW/drivers/power/supply/qcom-smbchg.c" | head -260 || true
+            echo "=== Exact PMI8996 fuel gauge driver match and Kconfig ==="
+            grep -n -B10 -A18 'qcom,pmi8996-fg' "$NEW/drivers/power/supply/pmi8994_fg.c" || true
+            grep -n -B5 -A15 'config BATTERY_PMI8994_FG' "$NEW/drivers/power/supply/Kconfig" || true
             echo "=== PMI8950 SMB charger current limits and battery profile consumption ==="
             rg -n -B20 -A100 'smbchg_pmi8950_data|fastchg.*current|charge.*current|max.*current|constant-charge-current' "$NEW/drivers/power/supply/qcom-smbchg.c" | head -600 || true
             echo "=== PMI8996 fuel gauge binding and Kconfig ==="
