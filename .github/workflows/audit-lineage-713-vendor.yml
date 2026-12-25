@@ -108,6 +108,9 @@ jobs:
           {
             echo "=== Vendor build/API properties ==="
             find vendor_extract -type f -name 'build.prop' -print -exec grep -E '^(ro\.(vendor\.build\.version\.sdk|vndk\.version|vendor\.api_level|product\.first_api_level|build\.version\.release|build\.version\.sdk|product\.device|product\.vendor\.device)|ro\.vendor\.build\.fingerprint)=' {} \; 2>/dev/null || true
+            echo "=== Vendor image filesystem and exact partition size ==="
+            cat audit/filesystem.txt audit/detection.txt audit/vendor-image-size.txt 2>/dev/null || true
+            grep -E 'Block count|Block size|Free blocks|Free inodes' audit/ext4-stats.txt 2>/dev/null || true
             echo "=== Vendor filesystem usage ==="
             du -sh vendor_extract 2>/dev/null || true
             find vendor_extract -type d -path '*/lib/modules' -print -exec du -sh {} \; 2>/dev/null || true
