@@ -1,0 +1,163 @@
+name: Build YSL Linux 7.1.3 from 4.19 hardware baseline
+
+on:
+  push:
+    branches:
+      - port-ysl-419-to-713-radio
+    paths:
+      - ".github/workflows/build-ysl-7.1.3.yml"
+      - "running-4.19.config"
+      - "YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ysl-7.1.3-radio
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout YSL build configuration
+        uses: actions/checkout@v4
+        with:
+          path: build-config
+
+      - name: Checkout exact golden 4.19 source
+        uses: actions/checkout@v4
+        with:
+          repository: Mika-Room/mi8953-kernel
+          ref: 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          fetch-depth: 1
+          path: golden-4.19-src
+
+      - name: Download exact Linux 7.1.3 source archive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends             bc bison flex build-essential clang llvm lld             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu             libssl-dev libelf-dev libncurses-dev dwarves pahole             python3 rsync zip unzip cpio kmod pkg-config openssl             device-tree-compiler curl ca-certificates
+          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/linux-7.1.3-main.zip" -o linux-7.1.3-main.zip
+          echo "e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d  linux-7.1.3-main.zip" | sha256sum -c -
+          mkdir target-src
+          unzip -q linux-7.1.3-main.zip -d target-src
+          test -f target-src/linux-7.1.3-main/Makefile
+          test -f target-src/linux-7.1.3-main/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts
+          test -f golden-4.19-src/arch/arm64/boot/dts/vendor/qcom/mi8953/ysl/ysl.dts ||             find golden-4.19-src/arch/arm64/boot/dts -iname '*ysl*.dts' -print
+          echo "Verified YSL board DTS in Linux 7.1.3 source."
+
+      - name: Prepare 7.1.3 config from the golden YSL 4.19 config
+        working-directory: build-config
+        env:
+          ARCH: arm64
+          LLVM: "1"
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/target-src/linux-7.1.3-main"
+          OUT="$GITHUB_WORKSPACE/out-ysl-7.1.3"
+          mkdir -p "$OUT"
+          make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- defconfig
+
+          cat > "$GITHUB_WORKSPACE/ysl-713-radio.fragment" <<'EOF'
+          CONFIG_ARCH_QCOM=y
+          CONFIG_QCOM_SMEM=y
+          CONFIG_QCOM_SMD_RPM=y
+          CONFIG_QCOM_QMI_HELPERS=y
+          CONFIG_QRTR=y
+          CONFIG_QRTR_SMD=y
+          CONFIG_QRTR_TUN=y
+          CONFIG_RPMSG=y
+          CONFIG_RPMSG_QCOM_SMD=y
+          CONFIG_RPMSG_QCOM_GLINK=y
+          CONFIG_RPMSG_QCOM_GLINK_SMEM=y
+          CONFIG_REMOTEPROC=y
+          CONFIG_QCOM_Q6V5_COMMON=y
+          CONFIG_QCOM_Q6V5_MSS=y
+          CONFIG_RMNET=y
+          CONFIG_QCOM_IPA=y
+          CONFIG_ANDROID_BINDER_IPC=y
+          CONFIG_ANDROID_BINDERFS=y
+          EOF
+
+          "$SRC/scripts/kconfig/merge_config.sh" -m -O "$OUT"             "$OUT/.config" "$GITHUB_WORKSPACE/build-config/running-4.19.config"             "$GITHUB_WORKSPACE/ysl-713-radio.fragment"
+          "$SRC/scripts/config" --file "$OUT/.config" --set-str LOCALVERSION "-ysl-713-radio"
+          "$SRC/scripts/config" --file "$OUT/.config" --disable LOCALVERSION_AUTO
+          make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+
+          echo "=== Final kernel release ==="
+          make -s -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 kernelrelease
+          echo "=== Qualcomm / modem config ==="
+          grep -E '^(CONFIG_(ARCH_QCOM|QCOM_SMEM|QCOM_SMD_RPM|QCOM_QMI_HELPERS|QRTR|QRTR_SMD|QRTR_TUN|RPMSG|RPMSG_QCOM_SMD|RPMSG_QCOM_GLINK|RPMSG_QCOM_GLINK_SMEM|REMOTEPROC|QCOM_Q6V5_COMMON|QCOM_Q6V5_MSS|RMNET|QCOM_IPA|ANDROID_BINDER_IPC|ANDROID_BINDERFS))=' "$OUT/.config" | sort
+          for sym in ARCH_QCOM QCOM_SMEM QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD REMOTEPROC RMNET; do
+            grep -qx "CONFIG_${sym}=y" "$OUT/.config" || {
+              echo "Required 7.1.3 config did not survive Kconfig: CONFIG_${sym}" >&2
+              exit 1
+            }
+          done
+
+      - name: Build YSL kernel image and device tree
+        env:
+          KBUILD_BUILD_USER: ysl-builder
+          KBUILD_BUILD_HOST: github-actions
+          ARCH: arm64
+          LLVM: "1"
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/target-src/linux-7.1.3-main"
+          OUT="$GITHUB_WORKSPACE/out-ysl-7.1.3"
+          make -C "$SRC" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1             CROSS_COMPILE=aarch64-linux-gnu- -j2             Image.gz arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dtb
+          IMAGE="$OUT/arch/arm64/boot/Image.gz"
+          DTB="$OUT/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dtb"
+          test -s "$IMAGE"
+          test -s "$DTB"
+          gzip -t "$IMAGE"
+          cat "$IMAGE" "$DTB" > "$GITHUB_WORKSPACE/Image.gz-dtb"
+          test "$(stat -c %s "$GITHUB_WORKSPACE/Image.gz-dtb")" -gt 10000000
+          sha256sum "$IMAGE" "$DTB" "$GITHUB_WORKSPACE/Image.gz-dtb"
+          file "$GITHUB_WORKSPACE/Image.gz-dtb"
+
+      - name: Package YSL recovery-flashable kernel ZIP
+        working-directory: build-config
+        run: |
+          set -euo pipefail
+          mkdir -p YSL_7.1.3_AnyKernel3_TEMPLATE
+          unzip -q YSL_Kaite_4.19_AnyKernel3_TEMPLATE_NOT_FLASHABLE.zip -d YSL_7.1.3_AnyKernel3_TEMPLATE
+          WORK="$GITHUB_WORKSPACE/YSL_7.1.3_AnyKernel3"
+          mkdir -p "$WORK"
+          cp -a YSL_7.1.3_AnyKernel3_TEMPLATE/. "$WORK/"
+          cp "$GITHUB_WORKSPACE/Image.gz-dtb" "$WORK/Image.gz-dtb"
+          grep -Fq 'device.name1=ysl' "$WORK/anykernel.sh"
+          grep -Fq 'block=/dev/block/bootdevice/by-name/boot' "$WORK/anykernel.sh"
+          grep -Fq 'is_slot_device=0' "$WORK/anykernel.sh"
+          grep -Fq 'do.modules=0' "$WORK/anykernel.sh"
+          cat > "$WORK/YSL_BUILD_INFO.txt" <<INFO
+          Device: Xiaomi Redmi S2 / YSL
+          Kernel release: $(make -s -C "$GITHUB_WORKSPACE/target-src/linux-7.1.3-main" O="$GITHUB_WORKSPACE/out-ysl-7.1.3" ARCH=arm64 LLVM=1 kernelrelease)
+          Target kernel: Linux 7.1.3
+          Hardware baseline: golden YSL 4.19 config and exact source commit 1d8096f7bdf225da6bce5bece7020f1ee350060e
+          Device tree: arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts from the 7.1.3 source
+          Radio config: QCOM SMEM, QMI helpers, QRTR/SMD, RPMSG-SMD, RMNET, Q6V5
+          Kernel image: Image.gz with YSL DTB appended
+          Installer: AnyKernel3; preserves/repackages the existing boot ramdisk
+          Modules: not flashed; existing ROM modules are left untouched
+          INFO
+          sed -i             -e 's/This is a packaging template, not a flashable build./YSL Linux 7.1.3 recovery-flashable kernel./'             -e 's/Compile the patched YSL 4.19 kernel and rebuild this ZIP first./Linux 7.1.3 YSL kernel build./'             "$WORK/anykernel.sh"
+          (cd "$WORK" && zip -0 -qr "$GITHUB_WORKSPACE/YSL-Linux-7.1.3-YSL-Radio.zip" .)
+          unzip -tq "$GITHUB_WORKSPACE/YSL-Linux-7.1.3-YSL-Radio.zip"
+          unzip -p "$GITHUB_WORKSPACE/YSL-Linux-7.1.3-YSL-Radio.zip" Image.gz-dtb > "$GITHUB_WORKSPACE/zip-Image.gz-dtb"
+          cmp "$GITHUB_WORKSPACE/Image.gz-dtb" "$GITHUB_WORKSPACE/zip-Image.gz-dtb"
+          sha256sum "$GITHUB_WORKSPACE/YSL-Linux-7.1.3-YSL-Radio.zip"
+
+      - name: Upload kernel image, config and flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-Linux-7.1.3-Radio-Test
+          path: |
+            YSL-Linux-7.1.3-YSL-Radio.zip
+            Image.gz-dtb
+            out-ysl-7.1.3/.config
+            out-ysl-7.1.3/System.map
+          if-no-files-found: error
+          retention-days: 30
