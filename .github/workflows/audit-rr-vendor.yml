@@ -17,24 +17,25 @@ jobs:
       - name: Download exact RR vendor payload and transfer list
         env:
           VENDOR_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.RR.br
-          LIST_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.list
+          LIST_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.RR.list
         run: |
           curl -fL --retry 5 "$VENDOR_URL" -o vendor.new.dat.RR.br
-          curl -fL --retry 5 "$LIST_URL" -o vendor.transfer.list
+          curl -fL --retry 5 "$LIST_URL" -o vendor.transfer.RR.list
           test "$(sha256sum vendor.new.dat.RR.br | cut -d' ' -f1)" = "908f94ea5d5c2d8ce1b033a05c87331ecac36236cdeaad99464465e8b50a84ad"
-          sha256sum vendor.new.dat.RR.br | tee vendor-sha256.txt
+          test "$(sha256sum vendor.transfer.RR.list | cut -d' ' -f1)" = "a2c0f5f34b50214bb128b13cd7fea27acb0e04a836cfcacd10f343c80a4bfef9"
+          sha256sum vendor.new.dat.RR.br vendor.transfer.RR.list | tee vendor-sha256.txt
       - name: Decompress and reconstruct vendor image
         run: |
           brotli -d vendor.new.dat.RR.br -o vendor.new.dat
           git clone --depth 1 https://github.com/xpirt/sdat2img.git
-          python3 sdat2img/sdat2img.py vendor.transfer.list vendor.new.dat vendor_rr.img
+          python3 sdat2img/sdat2img.py vendor.transfer.RR.list vendor.new.dat vendor_rr.img
           file vendor_rr.img
           ls -lh vendor_rr.img
           echo "=== transfer-list header ==="
-          head -20 vendor.transfer.list | tee vendor-transfer-list-head.txt
+          head -20 vendor.transfer.RR.list | tee vendor-transfer-list-head.txt
           echo "=== transfer-list stats ==="
-          wc -c vendor.transfer.list vendor.new.dat | tee vendor-input-sizes.txt
-          awk 'NR<=4 {print}' vendor.transfer.list
+          wc -c vendor.transfer.RR.list vendor.new.dat | tee vendor-input-sizes.txt
+          awk 'NR<=4 {print}' vendor.transfer.RR.list
       - name: Test whether .dat is already a complete EROFS image
         run: |
           mkdir -p direct_vendor_extract
@@ -45,7 +46,7 @@ jobs:
           file vendor_direct.img || true
           xxd -l 16 -s 1024 vendor_direct.img || true
           echo "=== Transfer-list expected data blocks ==="
-          awk 'NR==2 {print "transfer_list_new_blocks=" $0; print "expected_new_bytes=" $0*4096}' vendor.transfer.list
+          awk 'NR==2 {print "transfer_list_new_blocks=" $0; print "expected_new_bytes=" $0*4096}' vendor.transfer.RR.list
           echo "=== .dat actual block count ==="
           stat -c '%s' vendor.new.dat | awk '{print "dat_bytes=" $0; print "dat_blocks=" $0/4096}'
       - name: Build current upstream EROFS tools
