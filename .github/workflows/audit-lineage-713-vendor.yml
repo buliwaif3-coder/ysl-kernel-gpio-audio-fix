@@ -176,7 +176,7 @@ jobs:
             done
           } | tee audit/hal/vendor-audio-mixer-controls.txt
 
-      - name: Extract RR mixer XML control and path names
+      - name: Extract LineageOS 24 mixer XML control and path names
         run: |
           set -euo pipefail
           {
@@ -198,6 +198,8 @@ jobs:
           cat audit/hal/vendor-hal-kernel-interfaces.txt
           cat audit/hal/vendor-fstab-usb-modules-firmware.txt
           cat audit/hal/vendor-all-hal-abi.txt
+          cat audit/hal/vendor-audio-mixer-controls.txt
+          cat audit/hal/vendor-mixer-controls.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
