@@ -1,0 +1,65 @@
+name: Inspect tracked YSL boot ZIP payload
+
+on:
+  push:
+    paths:
+      - ".github/workflows/inspect-tracked-boot-zip.yml"
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download tracked boot.zip from this commit
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/boot.zip" -o boot.zip
+          sha256sum boot.zip
+          unzip -tq boot.zip
+          unzip -l boot.zip | tee zip-list.txt
+      - name: Inspect every nested image and installer target
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee boot-zip-audit.txt
+          import hashlib, io, re, struct, zipfile
+          from pathlib import Path
+          z=zipfile.ZipFile("boot.zip")
+          print("ZIP entries:")
+          for i in z.infolist():
+              print(f"{i.filename}\t{i.file_size}\t{i.compress_type}")
+          for i in z.infolist():
+              if i.is_dir(): continue
+              data=z.read(i)
+              low=i.filename.lower()
+              if low.endswith((".img",".bin")) or "boot" in low or "kernel" in low or "image" in low or low.endswith((".sh",".txt")):
+                  print(f"\\n=== {i.filename} bytes={len(data)} sha256={hashlib.sha256(data).hexdigest()} ===")
+                  if data.startswith(b"ANDROID!"):
+                      u=lambda off: struct.unpack_from("<I",data,off)[0]
+                      print("ANDROID_MAGIC kernel_size",u(8),"ramdisk_size",u(16),"page_size",u(36),"dt_size",u(40))
+                      p=u(36); ks=u(8); rs=u(16)
+                      if p in (2048,4096,8192,16384):
+                          k=data[p:p+ks]
+                          ro=p+((ks+p-1)//p)*p
+                          ram=data[ro:ro+rs]
+                          print("kernel_payload",len(k),hashlib.sha256(k).hexdigest(),k[:24].hex())
+                          print("ramdisk_payload",len(ram),ram[:24].hex())
+                          for m in re.finditer(rb"Linux version [^\\x00\\n]{1,180}|lk2nd-msm8953|lk2nd_init\\(\\)",k):
+                              print("KERNEL_STRING",m.group(0)[:200])
+                  if low.endswith((".sh",".txt")) or b"by-name" in data or b"write_boot" in data:
+                      for line in data.decode("utf-8","replace").splitlines():
+                          if re.search(r"boot|kernel|image|by-name|partition|devicecheck|ysl",line,re.I):
+                              print("INSTALLER",line[:300])
+                  if low.endswith((".img",".bin")):
+                      for m in re.finditer(rb"Linux version [^\\x00\\n]{1,180}|lk2nd-msm8953|lk2nd_init\\(\\)",data):
+                          print("IMAGE_STRING",m.group(0)[:200])
+          PY
+          cat boot-zip-audit.txt
+      - name: Upload audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: tracked-boot-zip-audit
+          path: |
+            zip-list.txt
+            boot-zip-audit.txt
+          if-no-files-found: error
+          retention-days: 30
