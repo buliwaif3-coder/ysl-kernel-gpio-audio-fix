@@ -176,6 +176,12 @@ jobs:
             sed -n '730,800p' "$NEW/drivers/power/supply/Kconfig"
             echo "=== Target battery simple-battery limits ==="
             grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
+            echo "=== PMI8950 charger profile declaration across target source ==="
+            rg -n -F 'smbchg_pmi8950_data' "$NEW" --glob '*.[ch]' || true
+            echo "=== Qualcomm SMB charger source current-limit implementation ==="
+            sed -n '1400,1775p' "$NEW/drivers/power/supply/qcom-smbchg.c" 2>/dev/null | grep -n -i -B5 -A10 'current\|pmi8950\|max\|limit' | head -500 || true
+            echo "=== All target SMB charger source/header files ==="
+            find "$NEW/drivers/power/supply" -maxdepth 2 -type f 2>/dev/null | grep -i smb | sort || true
             echo "=== PMI8950 data structure in source and header ==="
             rg -n -B20 -A100 'pmi8950_data|pmi8950.*(max|current)|fastchg|charge.*current|input.*current' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/qcom-smbchg.h" | head -500 || true
             echo "=== Exact PMI8950 charger data table ==="
