@@ -88,7 +88,7 @@ jobs:
           import pathlib, re
           src = pathlib.Path("source/linux-7.1.3-main")
           out = pathlib.Path("kconfig-symbol-audit.txt")
-          symbols = """ARCH_QCOM MODULES DEVTMPFS DEVTMPFS_MOUNT SOUND SND MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT BT COMMON_CLK IOMMU_SUPPORT OF PM QCOM_AOSS_QMP QCOM_OCMEM QCOM_LLCC QCOM_COMMAND_DB DRM_KMS_HELPER PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 VIDEO_DEV VIDEO_QCOM_CAMSS LEDS_AW2013 BT_QCOMSMD QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C""".split()
+          symbols = """ARCH_QCOM MODULES DEVTMPFS DEVTMPFS_MOUNT SOUND SND MEDIA_SUPPORT MEDIA_CAMERA_SUPPORT BT COMMON_CLK IOMMU_SUPPORT OF PM QCOM_AOSS_QMP QCOM_OCMEM QCOM_LLCC QCOM_COMMAND_DB DRM_KMS_HELPER PINCTRL_MSM8953 MSM_GCC_8953 MMC_SDHCI_MSM DRM DRM_MSM DRM_PANEL_MSM8953_GENERATED SND_SOC SND_SOC_QCOM SND_SOC_QDSP6 VIDEO_DEV VIDEO_QCOM_CAMSS LEDS_AW2013 BT_QCOMSMD QCOM_WCNSS_CTRL QCOM_WCNSS_PIL QCOM_QMI_HELPERS QRTR QRTR_SMD RPMSG RPMSG_QCOM_SMD QCOM_APR QCOM_Q6V5_COMMON QCOM_Q6V5_MSS QCOM_FASTRPC QCOM_IPA PHY_QCOM_USB_HS TOUCHSCREEN_EDT_FT5X06 BMI160 BMI160_I2C USB USB_DWC3 USB_DWC3_QCOM USB_GADGET USB_CONFIGFS USB_CONFIGFS_F_ADB MMC MMC_SDHCI BLK_DEV_DM DM_LINEAR DM_VERITY EROFS_FS EXT4_FS F2FS_FS TMPFS PROC_FS SYSFS SECURITY SECURITY_SELINUX ANDROID_BINDER_IPC ANDROID_BINDERFS PSTORE PSTORE_RAM PSTORE_CONSOLE MSM_KGSL QCOM_KGSL KGSL I2C I2C_QUP SPI GPIOLIB REGULATOR THERMAL CPU_FREQ CPUFREQ_DT DEVFREQ INTERCONNECT_QCOM_MSM8953 QCOM_Q6V5_ADSP CHARGER_QCOM_SMBCHG BATTERY_QCOM_FG TOUCHSCREEN_EDT_FT5X06 TOUCHSCREEN_FT5X06 TOUCHSCREEN_FT5406""".split()
           files = list(src.rglob("Kconfig")) + list(src.rglob("Kconfig.*"))
           definitions = {}
           for f in files:
@@ -141,6 +141,7 @@ jobs:
             grep -nE '^#include|^#define' "$DTS" || true
             echo "=== Critical YSL hardware declarations ==="
             grep -niE 'compatible|model|memory|reserved-memory|chosen|bootargs|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound_card|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|interconnect' "$DTS" || true
+            cp "$DTS" ysl-msm8953-xiaomi-ysl.dts.audit
             COMMON="$SRC/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi"
             test -s "$COMMON"
             cp "$COMMON" msm8953-xiaomi-common.dtsi.audit
@@ -180,7 +181,11 @@ jobs:
             audit-report.txt
             kconfig-symbol-audit.txt
             resolved.config
+            resolved-builtin-test.config
+            builtin-test-kernelrelease.txt
+            builtin-test-key-options.txt
             dts-audit.txt
+            ysl-msm8953-xiaomi-ysl.dts.audit
             msm8953-xiaomi-common.dtsi.audit
             msm8953.dtsi.audit
           if-no-files-found: error
