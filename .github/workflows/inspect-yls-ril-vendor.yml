@@ -25,7 +25,6 @@ jobs:
       - name: Reconstruct and inspect vendor image
         run: |
           python3 - <<'PY'
-          import os
           lines = open("vendor.transfer.list", encoding="utf-8").read().splitlines()
           version = int(lines[0])
           total_blocks = int(lines[1])
@@ -39,7 +38,7 @@ jobs:
                       p = line.split()
                       if not p or p[0] != "new":
                           continue
-                      nums = list(map(int, p[1:]))
+                      nums = [int(x) for x in " ".join(p[1:]).replace(" ", ",").split(",") if x]
                       count = nums[0]
                       if count != len(nums) - 1 or count % 2:
                           raise SystemExit(f"Malformed new range: {line[:160]}")
