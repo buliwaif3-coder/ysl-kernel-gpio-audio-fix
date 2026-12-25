@@ -128,9 +128,41 @@ jobs:
             find vendor_extract -type f | grep -Ei '/(camera|audio|gralloc|composer|gpu|display|gsl|ion)' | sort | head -500 || true
             echo "=== Xiaomi ALSA UCM profiles ==="
             find vendor_extract -type f -path '*/alsa/ucm2/Xiaomi/*' 2>/dev/null | sort || true
+            echo "=== YSL UCM card profile ==="
+            cat vendor_extract/etc/alsa/ucm2/conf.d/xiaomi-ysl/xiaomi-ysl.conf 2>/dev/null || true
+            echo "=== UCM HiFi profile selected for YSL ==="
+            sed -n '1,180p' vendor_extract/etc/alsa/ucm2/Xiaomi/uter/HiFi.conf 2>/dev/null || true
+            echo "=== Vendor VINTF hardware services ==="
+            grep -RInaE 'camera|graphics|composer|audio|health|power|bluetooth|gnss' vendor_extract/etc/vintf 2>/dev/null | head -300 || true
             echo "=== ALSA UCM card identifiers and device routes ==="
             grep -RInaE 'SectionUseCase|SectionDevice|PlaybackPCM|CapturePCM|BT_SCO|Speaker|Headphones|Earpiece|Voice|SCO' vendor_extract/etc/alsa/ucm2 2>/dev/null | head -500 || true
           } | tee audit/hal/vendor-mainline-stack-summary.txt
+
+      - name: Test whether paired vendor fits existing 240MB logical partition
+        run: |
+          set -euo pipefail
+          mkdir -p audit/hal
+          cp --reflink=auto vendor_lineage.img vendor_lineage_shrunk.img
+          {
+            echo "source_bytes=$(stat -c %s vendor_lineage.img)"
+            echo "target_bytes=240046080"
+            echo "target_4k_blocks=$((240046080 / 4096))"
+            e2fsck -f -y vendor_lineage_shrunk.img
+            resize2fs -M vendor_lineage_shrunk.img
+            dumpe2fs -h vendor_lineage_shrunk.img 2>/dev/null | grep -E 'Block count:|Block size:|Free blocks:'
+            blocks=$(dumpe2fs -h vendor_lineage_shrunk.img 2>/dev/null | awk -F: '/Block count:/ {gsub(/ /,"",$2); print $2}')
+            if [ "$blocks" -le 58605 ]; then
+              echo "FIT_240MB=YES"
+              resize2fs -p vendor_lineage_shrunk.img 58605
+              truncate -s 240046080 vendor_lineage_shrunk.img
+              e2fsck -fn vendor_lineage_shrunk.img
+              echo "shrunk_bytes=$(stat -c %s vendor_lineage_shrunk.img)"
+              sha256sum vendor_lineage_shrunk.img
+            else
+              echo "FIT_240MB=NO"
+              echo "minimum_blocks=$blocks"
+            fi
+          } | tee audit/hal/vendor-240mb-shrink-test.txt
 
       - name: Audit radio userspace and modem interfaces
         run: |
@@ -231,6 +263,7 @@ jobs:
           cat audit/hal/vendor-audio-mixer-controls.txt
           cat audit/hal/vendor-mixer-controls.txt
           cat audit/hal/vendor-mainline-stack-summary.txt
+          cat audit/hal/vendor-240mb-shrink-test.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
