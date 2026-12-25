@@ -46,7 +46,21 @@ jobs:
           echo "=== TARGET QUALCOMM IPC / MODEM CONFIG SYMBOLS ==="
           rg -n 'CONFIG_(QCOM_SMEM|QCOM_SMD|QCOM_GLINK|QCOM_QMI_HELPERS|QRTR|RPMSG|REMOTEPROC|QCOM_Q6V5|QCOM_RPMPD|QCOM_RPMH|QCOM_IPA|RMNET)' target/linux-7.1.3-main/drivers target/linux-7.1.3-main/arch/arm64 target/linux-7.1.3-main 2>/dev/null | head -n 400 > qcom-config-symbols.txt || true
           cat qcom-config-symbols.txt
-          tar -czf ysl-419-vs-713-inventory.tar.gz all-files.txt radio-hits.txt key-files.txt qcom-driver-files.txt ysl-dts-files.txt qcom-config-symbols.txt
+          echo "=== FULL YSL DTS ==="
+          DTS="target/linux-7.1.3-main/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts"
+          test -s "$DTS"
+          cp "$DTS" ysl-msm8953-xiaomi-ysl.dts
+          sed -n '1,1400p' "$DTS" > ysl-dts-first-1400-lines.txt
+          echo "=== DTS BOOT / MEMORY / DISPLAY / STORAGE / MODEM MARKERS ==="
+          rg -n -i 'compatible|chosen|bootargs|memory|reserved-memory|ramoops|pstore| ramoops|display|mdss|dsi|panel|framebuffer|gpu|adreno|mmc|sdhci|ufs|modem|mba|mpss|q6|wcnss|rmtfs|smem|smp2p|ipa|rmnet|qrtr|glink|smd|rpm|interconnect|iommu|smmu|gpio|regulator|pinctrl|firmware' "$DTS" > ysl-dts-markers.txt || true
+          cat ysl-dts-markers.txt
+          echo "=== SOURCE ARM64 DEFCONFIGS ==="
+          find target/linux-7.1.3-main/arch/arm64/configs -maxdepth 2 -type f -print | sort > arm64-config-files.txt
+          cat arm64-config-files.txt
+          echo "=== GOLDEN KERNEL ZIP CONFIG / MODULE CONTENTS ==="
+          find baseline -type f | grep -Ei 'config|modules|\.ko$|Image|dtb|boot' | sort > golden-kernel-payload-files.txt || true
+          cat golden-kernel-payload-files.txt
+          tar -czf ysl-419-vs-713-inventory.tar.gz all-files.txt radio-hits.txt key-files.txt qcom-driver-files.txt ysl-dts-files.txt qcom-config-symbols.txt ysl-msm8953-xiaomi-ysl.dts ysl-dts-first-1400-lines.txt ysl-dts-markers.txt arm64-config-files.txt golden-kernel-payload-files.txt
       - name: Upload comparison inventory
         uses: actions/upload-artifact@v4
         with:
