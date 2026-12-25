@@ -57,10 +57,25 @@ jobs:
           echo "=== SOURCE ARM64 DEFCONFIGS ==="
           find target/linux-7.1.3-main/arch/arm64/configs -maxdepth 2 -type f -print | sort > arm64-config-files.txt
           cat arm64-config-files.txt
+          echo "=== ACTUAL MSM8953 AND YSL CONFIG FRAGMENTS ==="
+          cat target/linux-7.1.3-main/arch/arm64/configs/msm8953.config | tee msm8953.config.audit
+          cat target/linux-7.1.3-main/arch/arm64/configs/xiaomi-ysl.config | tee xiaomi-ysl.config.audit
+          echo "=== MERGE DEVICE CONFIG FRAGMENTS AND RESOLVE KCONFIG ==="
+          SRC="$PWD/target/linux-7.1.3-main"
+          OUT="$PWD/out-ysl-config-audit"
+          mkdir -p "$OUT"
+          make -C "$SRC" O="$OUT" ARCH=arm64 defconfig
+          "$SRC/scripts/kconfig/merge_config.sh" -m -O "$OUT" "$OUT/.config" \
+            "$SRC/arch/arm64/configs/msm8953.config" \
+            "$SRC/arch/arm64/configs/xiaomi-ysl.config"
+          make -C "$SRC" O="$OUT" ARCH=arm64 olddefconfig
+          cp "$OUT/.config" ysl-native-merged.config
+          grep -E '^(CONFIG_(ARCH_QCOM|ARCH_MSM8953|MACH_XIAOMI_YSL|MSM|QCOM|DRM|FB|SND_SOC|VIDEO|CAMERA|MMC|USB|DEVTMPFS|PSTORE|RAMOOPS|MODULES))' "$OUT/.config" > ysl-native-config-key-options.txt || true
+          cat ysl-native-config-key-options.txt
           echo "=== GOLDEN KERNEL ZIP CONFIG / MODULE CONTENTS ==="
           find baseline -type f | grep -Ei 'config|modules|\.ko$|Image|dtb|boot' | sort > golden-kernel-payload-files.txt || true
           cat golden-kernel-payload-files.txt
-          tar -czf ysl-419-vs-713-inventory.tar.gz all-files.txt radio-hits.txt key-files.txt qcom-driver-files.txt ysl-dts-files.txt qcom-config-symbols.txt ysl-msm8953-xiaomi-ysl.dts ysl-dts-first-1400-lines.txt ysl-dts-markers.txt arm64-config-files.txt golden-kernel-payload-files.txt
+          tar -czf ysl-419-vs-713-inventory.tar.gz all-files.txt radio-hits.txt key-files.txt qcom-driver-files.txt ysl-dts-files.txt qcom-config-symbols.txt ysl-msm8953-xiaomi-ysl.dts ysl-dts-first-1400-lines.txt ysl-dts-markers.txt arm64-config-files.txt golden-kernel-payload-files.txt msm8953.config.audit xiaomi-ysl.config.audit ysl-native-merged.config ysl-native-config-key-options.txt
       - name: Upload comparison inventory
         uses: actions/upload-artifact@v4
         with:
