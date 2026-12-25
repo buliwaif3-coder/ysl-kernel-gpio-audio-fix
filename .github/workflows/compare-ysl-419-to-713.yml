@@ -188,6 +188,10 @@ jobs:
             sed -n '390,510p' "$NEW/drivers/power/supply/qcom-smbchg.h" 2>/dev/null || true
             echo "=== How charger consumes battery charge-current limit ==="
             rg -n -B10 -A18 'constant-charge-current-max-microamp|constant_charge_current_max|charge_current_max|fastchg_current|fast_charge_current|fcc' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/qcom-smbchg.h" | head -300 || true
+            echo "=== PMI8950 charge-current programming table ==="
+            sed -n '580,665p' "$NEW/drivers/power/supply/qcom-smbchg.c" 2>/dev/null || true
+            echo "=== PMI8950 charger thermal mitigation implementation ==="
+            rg -n -i -B6 -A16 'thermal|mitigation|temp.*limit|jeita|cool|warm' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/qcom-smbchg.h" | head -400 || true
             echo "=== Exact PMI8950 charger data table ==="
             grep -n -B25 -A90 'smbchg_pmi8950_data' "$NEW/drivers/power/supply/qcom-smbchg.c" || true
             echo "=== Exact PMI8950 charger maximum-current constants ==="
