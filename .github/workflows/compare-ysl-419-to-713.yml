@@ -241,5 +241,7 @@ jobs:
             all-files.txt
             radio-hits.txt
             key-files.txt
+            source-port-compatibility-audit.txt
+            source-port-compatibility-audit.sha256
 
 
