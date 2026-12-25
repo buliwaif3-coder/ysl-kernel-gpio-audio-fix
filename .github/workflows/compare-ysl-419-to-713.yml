@@ -104,26 +104,26 @@ jobs:
               if [ -d "$NEW/$d" ]; then find "$NEW/$d" -type f | wc -l; else echo MISSING; fi
             done
             echo "=== 4.19 legacy camera files ==="
-            find "$OLD/techpack/camera-legacy-n" "$OLD/drivers/media/platform/msm/camera_v2" -type f 2>/dev/null | sort | head -400
+            find "$OLD/techpack/camera-legacy-n" "$OLD/drivers/media/platform/msm/camera_v2" -type f 2>/dev/null | sort | head -400 || true
             echo "=== 7.1.3 Qualcomm camera files ==="
-            find "$NEW/drivers/media" -type f | grep -Ei 'qcom|msm|camss|sensor|cci|csiphy|vfe|ispif' | sort | head -400 || true
+            find "$NEW/drivers/media" -type f 2>/dev/null | grep -Ei 'qcom|msm|camss|sensor|cci|csiphy|vfe|ispif' | sort | head -400 || true
             echo "=== 4.19 legacy display and KGSL files ==="
-            find "$OLD/techpack/display" "$OLD/drivers/gpu/msm" -type f 2>/dev/null | grep -Ei 'mdss|dsi|panel|kgsl|adreno|Kconfig|Makefile' | sort | head -400
+            find "$OLD/techpack/display" "$OLD/drivers/gpu/msm" -type f 2>/dev/null | grep -Ei 'mdss|dsi|panel|kgsl|adreno|Kconfig|Makefile' | sort | head -400 || true
             echo "=== 7.1.3 DRM MSM / KGSL / panel candidates ==="
-            find "$NEW/drivers/gpu" "$NEW/drivers/video" -type f 2>/dev/null | grep -Ei 'msm|kgsl|adreno|panel|mdss|Kconfig|Makefile' | sort | head -500
+            find "$NEW/drivers/gpu" "$NEW/drivers/video" -type f 2>/dev/null | grep -Ei 'msm|kgsl|adreno|panel|mdss|Kconfig|Makefile' | sort | head -500 || true
             echo "=== 4.19 legacy audio files ==="
-            find "$OLD/techpack/audio-legacy" -type f | grep -Ei 'asoc|q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500
+            find "$OLD/techpack/audio-legacy" -type f 2>/dev/null | grep -Ei 'asoc|q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500 || true
             echo "=== 7.1.3 Qualcomm audio files ==="
-            find "$NEW/sound/soc/qcom" "$NEW/drivers/soc/qcom" -type f 2>/dev/null | grep -Ei 'q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500
+            find "$NEW/sound/soc/qcom" "$NEW/drivers/soc/qcom" -type f 2>/dev/null | grep -Ei 'q6|apr|afe|adm|asm|routing|machine|msm8953|sdm450|Kconfig|Makefile' | sort | head -500 || true
             echo "=== 4.19 ION implementation and YSL references ==="
-            find "$OLD/drivers" -path '*ion*' -type f | sort | head -250
+            find "$OLD/drivers" -path '*ion*' -type f 2>/dev/null | sort | head -250 || true
             rg -n 'ion_alloc|ion_import|ION_IOC|/dev/ion|kgsl-3d0|msm_camera' "$OLD/techpack" "$OLD/drivers" 2>/dev/null | head -400 || true
             echo "=== 7.1.3 DMA heap / ION / KGSL implementation ==="
             find "$NEW/drivers" -type f | grep -Ei '/(ion|dma-buf|dma_heap|kgsl)/|kgsl|ion' | sort | head -300 || true
             echo "=== 4.19 Qualcomm USB gadget functions ==="
-            find "$OLD/drivers/usb/gadget" -type f | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400
+            find "$OLD/drivers/usb/gadget" -type f 2>/dev/null | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400 || true
             echo "=== 7.1.3 USB gadget function candidates ==="
-            find "$NEW/drivers/usb/gadget" -type f | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400
+            find "$NEW/drivers/usb/gadget" -type f 2>/dev/null | grep -Ei 'diag|rmnet|gsi|cser|function|Kconfig|Makefile' | sort | head -400 || true
             echo "=== Exact YSL device compatible definitions ==="
             for pattern in 'samsung,s5k3p8sp' 'awinic,aw8738' 'xiaomi,ysl-panel' 'qcom,wcn3620' 'xiaomi-ysl'; do
               echo "--- $pattern ---"
