@@ -214,6 +214,19 @@ jobs:
           if ! rg -q -F 'xiaomi,ysl-ili9881c' "$SRC/drivers/gpu/drm/panel/msm8953-generated/panel-xiaomi-ysl-ili9881c.c"; then
             missing+=("YSL ILI9881C panel binding (xiaomi,ysl-ili9881c)")
           fi
+          # The RR audio HAL consumes these exact legacy ALSA mixer controls.
+          # Mainline QDSP6/ASoC support alone is not proof of this vendor ABI.
+          for ctl in \
+            "Speaker PA Open" \
+            "SpkrMono WSA_RDAC" \
+            "INTERNAL_BT_SCO_RX_Voice Mixer VoiceMMode1" \
+            "VoiceMMode1_Tx Mixer INTERNAL_BT_SCO_TX_MMode1" \
+            "Internal BTSCO SampleRate" \
+            "HFP_INT_UL_HL Switch"; do
+            if ! rg -Fq "$ctl" "$SRC/sound/soc/qcom" "$SRC/sound/soc/codecs" 2>/dev/null; then
+              missing+=("RR audio mixer ABI control: $ctl")
+            fi
+          done
           if (("${#missing[@]}" > 0)); then
             printf 'BLOCKED before compilation: RR vendor ABI is not yet implemented in target kernel:\n' >&2
             printf '  - %s\n' "${missing[@]}" >&2
