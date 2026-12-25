@@ -102,6 +102,32 @@ jobs:
           echo "=== EROFS extraction diagnostics ==="; cat audit/erofs-extract.txt 2>/dev/null || true
           echo "=== EROFS superblock ==="; cat audit/erofs-superblock.txt 2>/dev/null || true
           echo "=== EROFS inode dump ==="; head -300 audit/erofs-inodes.txt 2>/dev/null || true
+      - name: Summarize paired mainline vendor modules, API and UCM
+        run: |
+          set -euo pipefail
+          {
+            echo "=== Vendor build/API properties ==="
+            grep -E '^(ro\.(vendor\.build\.version\.sdk|vndk\.version|vendor\.api_level|product\.first_api_level|build\.version\.release|build\.version\.sdk|product\.device|product\.vendor\.device)|ro\.vendor\.build\.fingerprint)=' vendor_extract/build.prop 2>/dev/null || true
+            echo "=== Vendor filesystem usage ==="
+            du -sh vendor_extract
+            du -sh vendor_extract/lib/modules
+            echo "=== Modules count and modules.load ==="
+            wc -l audit/modules-list.txt
+            cat vendor_extract/lib/modules/modules.load 2>/dev/null || true
+            echo "=== YSL/Qualcomm mainline modules ==="
+            grep -Ei '(msm|ipa|qcom|cam|s5k|pmi|smb|aw8738|aw2013|panel-xiaomi-ysl|btqcom|rmnet|qrtr|q6|dsp|spmi|vadc)' audit/modules-list.txt || true
+            echo "=== Vermagic for YSL/Qualcomm modules ==="
+            grep -Ei -A1 '(msm|ipa|qcom|cam|s5k|pmi|smb|aw8738|aw2013|panel-xiaomi-ysl|btqcom|rmnet|qrtr|q6|dsp|spmi|vadc)' audit/module-vermagic.txt || true
+            echo "=== Vendor hardware HALs ==="
+            find vendor_extract/lib vendor_extract/lib64 -path '*/hw/*' -type f 2>/dev/null | sort
+            echo "=== Vendor camera/audio/display/gralloc related files ==="
+            find vendor_extract -type f | grep -Ei '/(camera|audio|gralloc|composer|gpu|display|gsl|ion)' | sort | head -500 || true
+            echo "=== Xiaomi ALSA UCM profiles ==="
+            find vendor_extract/etc/alsa/ucm2/Xiaomi -type f 2>/dev/null | sort || true
+            echo "=== ALSA UCM card identifiers and device routes ==="
+            grep -RInaE 'SectionUseCase|SectionDevice|PlaybackPCM|CapturePCM|BT_SCO|Speaker|Headphones|Earpiece|Voice|SCO' vendor_extract/etc/alsa/ucm2/Xiaomi 2>/dev/null | head -500 || true
+          } | tee audit/hal/vendor-mainline-stack-summary.txt
+
       - name: Audit radio userspace and modem interfaces
         run: |
           set -e
@@ -200,6 +226,7 @@ jobs:
           cat audit/hal/vendor-all-hal-abi.txt
           cat audit/hal/vendor-audio-mixer-controls.txt
           cat audit/hal/vendor-mixer-controls.txt
+          cat audit/hal/vendor-mainline-stack-summary.txt
 
       - name: Upload audit report and extracted modules
         uses: actions/upload-artifact@v4
