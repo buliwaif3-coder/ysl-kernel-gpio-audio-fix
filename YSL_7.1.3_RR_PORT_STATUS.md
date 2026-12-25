@@ -76,6 +76,10 @@ The LineageOS 24 vendor asset is a different, mainline-oriented stack:
 
 This is an alternative stack, not a drop-in replacement proven for RR. RR's system-side VINTF/HAL expectations have not been checked against the mainline vendor, and the mainline vendor does not carry RR's proprietary camera/HWC/audio HALs. Do not flash it into RR until the system-side compatibility and the exact boot image/kernel release are verified. Its modules require the kernel release `7.1.3-msm8953+`; the RR-port workflow's diagnostic `-ysl-713-device` localversion is intentionally not suitable for this vendor.
 
+The release boot/recovery assets are not ordinary Linux-kernel boot images: the Android header's kernel field contains a small LK2nd payload (~353 KiB) and a QCDT DTB table, rather than the expected Linux Image. The DTB table includes an `msm8953-motorola-potter` string; whether it also contains a YSL entry and where the appended Linux kernel payload is located are still under investigation. **Do not flash the release `boot.img` alone.**
+
+The release `updater-script` asserts `mi8953_a` and targets `/dev/block/by-name/system`, `/dev/block/by-name/cust` and `/dev/block/by-name/boot`. The paired update-binary is an ARM64 ELF with dynamic-partition support. The device assertion and the exact mapping of those paths on YSL must be checked before adapting any installer.
+
 ## Current decision
 
 **Do not compile or flash the full RR/4.19-vendor target yet.** The device-specific panel, sensor, audio machine, AW8738 and charger/fuel-gauge options have been corrected in the planned config, but the proprietary graphics/camera ABI blockers remain real and are guarded against.
