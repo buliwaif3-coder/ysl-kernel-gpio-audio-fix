@@ -35,6 +35,19 @@ jobs:
           echo "=== transfer-list stats ==="
           wc -c vendor.transfer.list vendor.new.dat | tee vendor-input-sizes.txt
           awk 'NR<=4 {print}' vendor.transfer.list
+      - name: Test whether .dat is already a complete EROFS image
+        run: |
+          mkdir -p direct_vendor_extract
+          cp vendor.new.dat vendor_direct.img
+          echo "=== Direct .dat filesystem ==="
+          stat -c 'direct_image_bytes=%s' vendor_direct.img
+          blkid -p vendor_direct.img || true
+          file vendor_direct.img || true
+          xxd -l 16 -s 1024 vendor_direct.img || true
+          echo "=== Transfer-list expected data blocks ==="
+          awk 'NR==2 {print "transfer_list_new_blocks=" $0; print "expected_new_bytes=" $0*4096}' vendor.transfer.list
+          echo "=== .dat actual block count ==="
+          stat -c '%s' vendor.new.dat | awk '{print "dat_bytes=" $0; print "dat_blocks=" $0/4096}'
       - name: Build current upstream EROFS tools
         run: |
           sudo apt-get install -y autoconf automake libtool pkg-config liblz4-dev liblzma-dev libzstd-dev libselinux1-dev uuid-dev
@@ -57,6 +70,8 @@ jobs:
           stat -c 'image_bytes=%s' vendor_rr.img | tee audit/vendor-image-size.txt
           if grep -qi 'TYPE="erofs"' audit/filesystem.txt || grep -qi 'EROFS filesystem' audit/filesystem.txt; then
             echo "Filesystem detected as EROFS; using current upstream erofs-utils" | tee audit/detection.txt
+            fsck.erofs -d 9 --extract=direct_vendor_extract vendor_direct.img > audit/direct-erofs-extract.txt 2>&1 || true
+            dump.erofs -s vendor_direct.img > audit/direct-erofs-superblock.txt 2>&1 || true
             fsck.erofs -d 9 --extract=vendor_extract vendor_rr.img > audit/erofs-extract.txt 2>&1 || true
             dump.erofs -s vendor_rr.img > audit/erofs-superblock.txt 2>&1 || true
             dump.erofs -S vendor_rr.img > audit/erofs-statistics.txt 2>&1 || true
@@ -97,6 +112,8 @@ jobs:
           path: |
             audit/
             vendor_extract/
+            direct_vendor_extract/
+            vendor_direct.img
             vendor-sha256.txt
             vendor-transfer-list-head.txt
             vendor-input-sizes.txt
