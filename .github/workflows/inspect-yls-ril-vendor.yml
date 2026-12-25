@@ -24,6 +24,8 @@ jobs:
           brotli -d vendor.new.dat.br -o vendor.new.dat
       - name: Reconstruct and inspect vendor image
         run: |
+          echo "---- transfer-list header ----"
+          head -n 12 vendor.transfer.list
           python3 - <<'PY'
           lines = open("vendor.transfer.list", encoding="utf-8").read().splitlines()
           version = int(lines[0])
@@ -45,7 +47,7 @@ jobs:
                       for i in range(1, len(nums), 2):
                           start, end = nums[i], nums[i+1]
                           if end < start or end > total_blocks:
-                              raise SystemExit(f"Invalid block range: {start}:{end}")
+                              raise SystemExit(f"Invalid block range: version={version}, total_blocks={total_blocks}, range={start}:{end}, command={line}, header={lines[:4]}")
                           n = (end - start) * 4096
                           chunk = data.read(n)
                           if len(chunk) != n:
