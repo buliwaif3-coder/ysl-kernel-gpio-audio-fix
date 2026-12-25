@@ -163,6 +163,8 @@ jobs:
             sed -n '730,800p' "$NEW/drivers/power/supply/Kconfig"
             echo "=== Target battery simple-battery limits ==="
             grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
+            echo "=== PMI8950 data structure in source and header ==="
+            rg -n -B20 -A100 'pmi8950_data|pmi8950.*(max|current)|fastchg|charge.*current|input.*current' "$NEW/drivers/power/supply/qcom-smbchg.c" "$NEW/drivers/power/supply/qcom-smbchg.h" | head -500 || true
             echo "=== Exact PMI8950 charger data table ==="
             grep -n -B25 -A90 'smbchg_pmi8950_data' "$NEW/drivers/power/supply/qcom-smbchg.c" || true
             echo "=== Exact PMI8950 charger maximum-current constants ==="
