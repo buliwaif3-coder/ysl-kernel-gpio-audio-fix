@@ -163,6 +163,10 @@ jobs:
             sed -n '730,800p' "$NEW/drivers/power/supply/Kconfig"
             echo "=== Target battery simple-battery limits ==="
             grep -n -B3 -A15 'compatible = "simple-battery"' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" || true
+            echo "=== PMI8950 SMB charger current limits and battery profile consumption ==="
+            rg -n -B20 -A100 'smbchg_pmi8950_data|fastchg.*current|charge.*current|max.*current|constant-charge-current' "$NEW/drivers/power/supply/qcom-smbchg.c" | head -600 || true
+            echo "=== PMI8996 fuel gauge binding and Kconfig ==="
+            rg -n -B12 -A28 'qcom,pmi8996-fg|BATTERY_PMI8994_FG|pmi8994_fg' "$NEW/drivers/power/supply/pmi8994_fg.c" "$NEW/drivers/power/supply/Kconfig" "$NEW/arch/arm64/boot/dts/qcom/pmi8950.dtsi" | head -350 || true
             echo "=== Target YSL charging limit properties ==="
             rg -n -i 'charge-full-design|constant-charge-current|max-charge|charge-current|fastchg|float-voltage|fg-' "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts" "$NEW/arch/arm64/boot/dts/qcom/msm8953-xiaomi-common.dtsi" "$NEW/arch/arm64/boot/dts/qcom/pmi8950.dtsi" 2>/dev/null | head -300 || true
             echo "=== Target battery and charger Kconfig symbols ==="
