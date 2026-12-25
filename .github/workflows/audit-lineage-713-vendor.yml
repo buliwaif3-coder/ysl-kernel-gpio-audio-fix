@@ -180,40 +180,66 @@ jobs:
             awk 'NR>4 {op=$1; count[op]++} END {for (op in count) print op,count[op]}' system.transfer.list | sort
           } | tee audit/hal/lineage-installer-and-partition-audit.txt
 
-      - name: Verify paired boot image and installer binary
+      - name: Verify paired boot and recovery images plus installer binary
         run: |
           set -euo pipefail
           curl -fL --retry 3 -o boot.img "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/boot.img"
+          curl -fL --retry 3 -o recovery.img "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/recovery.img"
           curl -fL --retry 3 -o update-binary "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/update-binary"
-          echo "=== Paired boot image SHA-256 ==="
           echo "9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a  boot.img" | sha256sum -c -
+          echo "43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e  recovery.img" | sha256sum -c -
           {
-            echo "=== Boot header and kernel release extraction ==="
+            echo "=== Boot/recovery image header and payload extraction ==="
             python3 - <<'PY'
           import gzip, re, struct
           from pathlib import Path
-          b = Path("boot.img").read_bytes()
-          if b[:8] != b"ANDROID!":
-              raise SystemExit("Unexpected boot image magic")
-          kernel_size = struct.unpack_from("<I", b, 8)[0]
-          page_size = struct.unpack_from("<I", b, 36)[0]
-          if page_size not in (2048, 4096, 8192, 16384):
-              page_size = 4096
-          kernel = b[page_size:page_size + kernel_size]
-          print(f"boot_bytes={len(b)}")
-          print(f"kernel_bytes={kernel_size}")
-          print(f"page_size={page_size}")
-          print(f"kernel_prefix={kernel[:16].hex()}")
-          payloads = [kernel]
-          for m in re.finditer(b"\x1f\x8b\x08", kernel):
-              try:
-                  payloads.append(gzip.decompress(kernel[m.start():]))
-              except Exception:
-                  pass
-          for payload in payloads:
-              for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
-                  print("KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
+
+          def align(n, a):
+              return (n + a - 1) // a * a
+
+          for name in ("boot", "recovery"):
+              b = Path(name + ".img").read_bytes()
+              if b[:8] != b"ANDROID!":
+                  raise SystemExit(f"{name}: unexpected boot image magic")
+              version = struct.unpack_from("<I", b, 40)[0]
+              kernel_size = struct.unpack_from("<I", b, 8)[0]
+              if version >= 3:
+                  page = 4096
+                  ramdisk_size = struct.unpack_from("<I", b, 12)[0]
+                  second_size = 0
+              else:
+                  page = struct.unpack_from("<I", b, 36)[0]
+                  if page not in (2048, 4096, 8192, 16384):
+                      page = 2048
+                  ramdisk_size = struct.unpack_from("<I", b, 16)[0]
+                  second_size = struct.unpack_from("<I", b, 24)[0]
+              kstart = page
+              rstart = kstart + align(kernel_size, page) + align(second_size, page)
+              kernel = b[kstart:kstart + kernel_size]
+              ramdisk = b[rstart:rstart + ramdisk_size]
+              Path(name + "-kernel.bin").write_bytes(kernel)
+              Path(name + "-ramdisk.bin").write_bytes(ramdisk)
+              print(f"{name}: bytes={len(b)} header_version={version} page={page} kernel_size={kernel_size} ramdisk_size={ramdisk_size} ramdisk_offset={rstart}")
+              print(f"{name}: kernel_prefix={kernel[:16].hex()} ramdisk_prefix={ramdisk[:16].hex()}")
+              payloads = [kernel]
+              if kernel[:3] == b"\x1f\x8b\x08":
+                  try:
+                      payloads.append(gzip.decompress(kernel))
+                  except Exception as e:
+                      print(f"{name}: gzip kernel decode failed: {e}")
+              for payload in payloads:
+                  for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
+                      print(name + "_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
           PY
+            for name in boot recovery; do
+              echo "=== $name extracted payload types ==="
+              file "$name-kernel.bin" "$name-ramdisk.bin"
+              strings -a "$name-kernel.bin" | grep -Ei 'Linux version|lk2nd|7\\.1\\.3|4\\.19\\.' | head -30 || true
+              case "$(file -b "$name-ramdisk.bin")" in
+                *gzip*) gzip -dc "$name-ramdisk.bin" 2>/dev/null | cpio -it 2>/dev/null | head -150 || true ;;
+                *LZ4*) lz4 -dc "$name-ramdisk.bin" 2>/dev/null | cpio -it 2>/dev/null | head -150 || true ;;
+              esac
+            done
             echo "=== Update-binary dynamic partition support strings ==="
             strings -a update-binary | grep -Ei 'dynamic|retrofit|super|mapper|by-name|block_image_update|cust|system' | sort -u | head -200 || true
             echo "=== Update-binary SHA-256 ==="
