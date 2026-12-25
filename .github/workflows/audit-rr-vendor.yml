@@ -148,6 +148,24 @@ jobs:
             find vendor_extract -type f | grep -Ei 'a506_zap|wcnss|mpss|modem.*(mdt|mbn)|venus|adsp|ipa|q6' | sort | head -300 || true
           } | tee audit/hal/vendor-fstab-usb-modules-firmware.txt
 
+      - name: Inspect all proprietary HAL kernel ABI strings
+        run: |
+          set -euo pipefail
+          {
+            find vendor_extract -type f \\( \
+              -name 'libgsl.so' -o -name 'libGLESv2_adreno.so' -o -name 'libEGL_adreno.so' \\
+              -o -name 'gralloc*.so' -o -name 'hwcomposer*.so' -o -name 'camera*.so' \\
+              -o -name 'audio.primary*.so' -o -name 'libion*.so' -o -name 'libmmcamera*.so' \\
+              -o -name 'libqservice.so' -o -name 'libsdm*.so' -o -name 'libadreno*.so' \\
+            \\) -print | sort | while read -r f; do
+              echo "===== $f ====="
+              strings -a "$f" | grep -iE 'kgsl|/dev/ion|ion_alloc|ION_IOC|msm_camera|mm_camera|MSM_CAM|msm_fb_type|/sys/class/graphics/fb|/dev/graphics/fb|/dev/video|VIDIOC|kgsl-3d0|q6|apr|adsprpc|/dev/snd|rmnet|ipa|/dev/diag' | sort -u | head -200 || true
+            done
+            echo "=== Qualcomm USB and network init references ==="
+            grep -RInaE 'diag\\.diag|cser\\.|gsi\\.rmnet|rmnet|ipa|/dev/diag|functions/' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -500 || true
+            echo "=== Vendor camera HAL legacy ioctl references ==="
+            strings -a vendor_extract/lib/hw/camera.msm8953.so 2>/dev/null | grep -iE 'mm_camera|msm_camera|MSM_CAM|ION_IOC|ion_alloc|/dev/ion|/dev/video|VIDIOC' | sort -u | head -200 || true
+          } | tee audit/hal/vendor-all-hal-abi.txt
       - name: Upload compact HAL interface audit
         uses: actions/upload-artifact@v4
         with:
