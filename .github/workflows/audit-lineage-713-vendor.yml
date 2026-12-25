@@ -191,7 +191,7 @@ jobs:
           {
             echo "=== Boot/recovery image header and payload extraction ==="
             python3 - <<'PY'
-          import gzip, hashlib, re, struct
+          import gzip, hashlib, re, struct, zlib
           from pathlib import Path
 
           def u32(data, offset):
@@ -283,17 +283,19 @@ jobs:
               gzip_offsets = [m.start() for m in re.finditer(b"\x1f\x8b\x08", b)]
               print(f"{name}: gzip_stream_offsets={gzip_offsets[:40]} count={len(gzip_offsets)}")
               for offset in gzip_offsets:
+                  print(f"{name}: DECOMPRESS_ATTEMPT offset={offset}")
                   try:
-                      payload = gzip.decompress(b[offset:])
+                      dec = zlib.decompressobj(31)
+                      payload = dec.decompress(b[offset:]) + dec.flush()
                       out = Path(f"{name}-gzip-{offset}.bin")
                       out.write_bytes(payload)
-                      print(f"{name}: gzip_payload_offset={offset} bytes={len(payload)} sha256={hashlib.sha256(payload).hexdigest()} prefix={payload[:24].hex()}")
+                      print(f"{name}: DECOMPRESS_OK offset={offset} bytes={len(payload)} eof={dec.eof} unused={len(dec.unused_data)} sha256={hashlib.sha256(payload).hexdigest()} prefix={payload[:24].hex()}")
                       for match in re.finditer(rb"Linux version [^\x00\n]{1,180}", payload):
                           print(name + "_APPENDED_GZIP_KERNEL_VERSION=" + match.group(0).decode("ascii", "replace"))
                       arm = [m.start() for m in re.finditer(re.escape(b"ARM\x64"), payload)]
                       print(f"{name}: gzip_payload_arm64_magic_offsets={arm[:20]}")
-                  except Exception as e:
-                      print(f"{name}: gzip payload at {offset} failed: {e}")
+                  except BaseException as e:
+                      print(f"{name}: DECOMPRESS_ERROR offset={offset} type={type(e).__name__} detail={e!r}")
           PY
             for name in boot recovery; do
               echo "=== $name extracted payload types ==="
