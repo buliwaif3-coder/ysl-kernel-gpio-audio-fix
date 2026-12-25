@@ -1,0 +1,214 @@
+name: Audit LineageOS 24 vendor for Linux 7.1.3
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/audit-lineage-713-vendor.yml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y brotli e2fsprogs erofs-utils python3 git
+      - name: Download exact LineageOS 24 vendor payload and transfer list
+        env:
+          VENDOR_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.br
+          LIST_URL: https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.list
+        run: |
+          curl -fL --retry 5 "$VENDOR_URL" -o vendor.new.dat.br
+          curl -fL --retry 5 "$LIST_URL" -o vendor.transfer.list
+          test "$(sha256sum vendor.new.dat.br | cut -d' ' -f1)" = "605da43d472f16c09d9fae449cff9531345f7f16a4b7d03b81aaf6a92f880108"
+          test "$(sha256sum vendor.transfer.list | cut -d' ' -f1)" = "a8a2c60b5abfa54175c46dc61536d55b7cc2ee0279735f5502b6706e448b5921"
+          sha256sum vendor.new.dat.br vendor.transfer.list | tee vendor-sha256.txt
+      - name: Decompress and reconstruct vendor image
+        run: |
+          brotli -d vendor.new.dat.br -o vendor.new.dat
+          git clone --depth 1 https://github.com/xpirt/sdat2img.git
+          python3 sdat2img/sdat2img.py vendor.transfer.list vendor.new.dat vendor_lineage.img
+          file vendor_lineage.img
+          ls -lh vendor_lineage.img
+          echo "=== transfer-list header ==="
+          head -20 vendor.transfer.list | tee vendor-transfer-list-head.txt
+          echo "=== transfer-list stats ==="
+          wc -c vendor.transfer.list vendor.new.dat | tee vendor-input-sizes.txt
+          awk 'NR<=4 {print}' vendor.transfer.list
+      - name: Test whether .dat is already a complete EROFS image
+        run: |
+          mkdir -p direct_vendor_extract
+          cp vendor.new.dat vendor_lineage_direct.img
+          echo "=== Direct .dat filesystem ==="
+          stat -c 'direct_image_bytes=%s' vendor_lineage_direct.img
+          blkid -p vendor_lineage_direct.img || true
+          file vendor_lineage_direct.img || true
+          xxd -l 16 -s 1024 vendor_lineage_direct.img || true
+          echo "=== Transfer-list expected data blocks ==="
+          awk 'NR==2 {print "transfer_list_new_blocks=" $0; print "expected_new_bytes=" $0*4096}' vendor.transfer.list
+          echo "=== .dat actual block count ==="
+          stat -c '%s' vendor.new.dat | awk '{print "dat_bytes=" $0; print "dat_blocks=" $0/4096}'
+      - name: Build current upstream EROFS tools
+        run: |
+          sudo apt-get install -y autoconf automake libtool pkg-config liblz4-dev liblzma-dev libzstd-dev libselinux1-dev uuid-dev
+          git clone --depth 1 https://github.com/erofs/erofs-utils.git erofs-utils
+          cd erofs-utils
+          ./autogen.sh
+          ./configure --enable-lz4 --enable-lzma --enable-zstd
+          make -j"$(nproc)"
+          sudo make install
+          sudo ldconfig
+          fsck.erofs --version || true
+          dump.erofs --help || true
+      - name: Inspect filesystem and collect vendor modules
+        run: |
+          set -e
+          mkdir -p audit vendor_extract
+          blkid -p vendor_lineage.img | tee audit/filesystem.txt || true
+          file vendor_lineage.img | tee -a audit/filesystem.txt
+          sha256sum vendor_lineage.img | tee audit/vendor-image-sha256.txt
+          stat -c 'image_bytes=%s' vendor_lineage.img | tee audit/vendor-image-size.txt
+          if grep -qi 'TYPE="erofs"' audit/filesystem.txt || grep -qi 'EROFS filesystem' audit/filesystem.txt; then
+            echo "Filesystem detected as EROFS; using current upstream erofs-utils" | tee audit/detection.txt
+            fsck.erofs -d 9 --extract=direct_vendor_extract vendor_lineage_direct.img > audit/direct-erofs-extract.txt 2>&1 || true
+            dump.erofs -s vendor_lineage_direct.img > audit/direct-erofs-superblock.txt 2>&1 || true
+            fsck.erofs -d 9 --extract=vendor_extract vendor_lineage.img > audit/erofs-extract.txt 2>&1 || true
+            dump.erofs -s vendor_lineage.img > audit/erofs-superblock.txt 2>&1 || true
+            dump.erofs -S vendor_lineage.img > audit/erofs-statistics.txt 2>&1 || true
+            dump.erofs --path=/ vendor_lineage.img > audit/erofs-root-path.txt 2>&1 || true
+          elif grep -qi 'TYPE="ext4"' audit/filesystem.txt; then
+            echo "Filesystem detected as ext4; extracting with debugfs" | tee audit/detection.txt
+            debugfs -R 'stats' vendor_lineage.img > audit/ext4-stats.txt 2>&1
+            debugfs -R 'rdump / vendor_extract' vendor_lineage.img > audit/ext4-extract.txt 2>&1
+          else
+            echo "Unsupported filesystem; stopping audit." | tee audit/detection.txt
+            exit 1
+          fi
+          find vendor_extract -type f | sort > audit/all-files.txt
+          find vendor_extract -type f -name '*.ko' | sort > audit/modules-list.txt
+          find vendor_extract -type d | grep -Ei 'modules|firmware' | sort > audit/module-directories.txt || true
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            printf '\\n### %s\\n' "$f" >> audit/module-vermagic.txt
+            modinfo -F vermagic "$f" >> audit/module-vermagic.txt 2>&1 || strings "$f" | grep -m3 -E 'vermagic=|4\\.19\\.|7\\.1\\.' >> audit/module-vermagic.txt || true
+          done < audit/modules-list.txt
+          echo "=== Filesystem ==="; cat audit/filesystem.txt
+          echo "=== Detection ==="; cat audit/detection.txt
+          echo "=== Module paths ==="; cat audit/modules-list.txt
+          echo "=== Module vermagic ==="; cat audit/module-vermagic.txt || true
+          echo "=== Module directory candidates ==="; cat audit/module-directories.txt || true
+          echo "=== Vendor file inventory ==="; grep -Ei '/(lib/modules|vendor/lib/modules|firmware)/|\\.ko$' audit/all-files.txt | head -300 || true
+          echo "=== EROFS extraction diagnostics ==="; cat audit/erofs-extract.txt 2>/dev/null || true
+          echo "=== EROFS superblock ==="; cat audit/erofs-superblock.txt 2>/dev/null || true
+          echo "=== EROFS inode dump ==="; head -300 audit/erofs-inodes.txt 2>/dev/null || true
+      - name: Audit radio userspace and modem interfaces
+        run: |
+          set -e
+          mkdir -p audit/radio
+          find vendor_extract -type f | grep -Ei 'rild|radio|qmi|qmux|qrtr|rmnet|ims|reference-ril|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|mbn|mcfg|init\.' | sort > audit/radio/radio-files.txt || true
+          find vendor_extract -type f \( -name '*.rc' -o -name '*.xml' -o -name '*.prop' -o -name '*.conf' \) | sort > audit/radio/config-files.txt
+          grep -RInaE 'rild|qmi|qmux|qrtr|rmnet|netmgr|modem|diag|pd_mapper|subsystem|smem|smd|ipa|vendor.qti.hardware.radio|android.hardware.radio' vendor_extract --include='*.rc' --include='*.xml' --include='*.prop' --include='*.conf' > audit/radio/radio-init-references.txt || true
+          echo "=== Radio-related vendor files ==="
+          cat audit/radio/radio-files.txt
+          echo "=== Radio service and init references ==="
+          cat audit/radio/radio-init-references.txt
+          echo "=== Radio config file candidates ==="
+          cat audit/radio/config-files.txt
+      - name: Inspect LineageOS 24 vendor HAL kernel ABI, fstab, USB and firmware
+        run: |
+          set -euo pipefail
+          mkdir -p audit/hal
+          {
+            for f in \
+              vendor_extract/lib/hw/gralloc.msm8953.so \
+              vendor_extract/lib/hw/hwcomposer.msm8953.so \
+              vendor_extract/lib/hw/camera.msm8953.so \
+              vendor_extract/lib/hw/audio.primary.msm8953.so; do
+              [ -f "$f" ] || continue
+              echo "===== $f ====="
+              strings -a "$f" | grep -iE 'kgsl|ion|msm_camera|msm_fb|mdss|/dev/(video|graphics|fb|snd|kgsl|ion|dri)|q6|apr|adsprpc|camera|audio' | sort -u | head -200 || true
+            done
+          } | tee audit/hal/vendor-hal-kernel-interfaces.txt
+          {
+            echo "=== LineageOS 24 fstab.qcom ==="
+            cat vendor_extract/etc/fstab.qcom 2>/dev/null || true
+            echo "=== USB init gadget configuration ==="
+            grep -RInaE 'configfs|ffs\.|adb|android_usb|usb_gadget|sys.usb' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -300 || true
+            echo "=== Vendor module directories and modules ==="
+            find vendor_extract -type d -path '*modules*' -print | sort
+            find vendor_extract -type f \( -name '*.ko' -o -name 'modules.load' -o -name 'modules.dep' \) -print | sort
+            echo "=== Init attempts to load vendor modules ==="
+            grep -RInaE 'modprobe|insmod|lib/modules|5.4-gki|4.19' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -300 || true
+            echo "=== Required Qualcomm firmware candidates ==="
+            find vendor_extract -type f | grep -Ei 'a506_zap|wcnss|mpss|modem.*(mdt|mbn)|venus|adsp|ipa|q6' | sort | head -300 || true
+          } | tee audit/hal/vendor-fstab-usb-modules-firmware.txt
+
+      - name: Inspect all proprietary HAL kernel ABI strings
+        run: |
+          set -euo pipefail
+          {
+            find vendor_extract -type f \( \
+              -name 'libgsl.so' -o -name 'libGLESv2_adreno.so' -o -name 'libEGL_adreno.so' \
+              -o -name 'gralloc*.so' -o -name 'hwcomposer*.so' -o -name 'camera*.so' \
+              -o -name 'audio.primary*.so' -o -name 'libion*.so' -o -name 'libmmcamera*.so' \
+              -o -name 'libqservice.so' -o -name 'libsdm*.so' -o -name 'libadreno*.so' \
+            \) -print | sort | while read -r f; do
+              echo "===== $f ====="
+              strings -a "$f" | grep -iE 'kgsl|/dev/ion|ion_alloc|ION_IOC|msm_camera|mm_camera|MSM_CAM|msm_fb_type|/sys/class/graphics/fb|/dev/graphics/fb|/dev/video|VIDIOC|kgsl-3d0|q6|apr|adsprpc|/dev/snd|rmnet|ipa|/dev/diag' | sort -u | head -200 || true
+            done
+            echo "=== Qualcomm USB and network init references ==="
+            grep -RInaE 'diag\.diag|cser\.|gsi\.rmnet|rmnet|ipa|/dev/diag|functions/' vendor_extract/etc/init --include='*.rc' 2>/dev/null | head -500 || true
+            echo "=== Vendor camera HAL legacy ioctl references ==="
+            strings -a vendor_extract/lib/hw/camera.msm8953.so 2>/dev/null | grep -iE 'mm_camera|msm_camera|MSM_CAM|ION_IOC|ion_alloc|/dev/ion|/dev/video|VIDIOC' | sort -u | head -200 || true
+          } | tee audit/hal/vendor-all-hal-abi.txt
+      - name: Extract proprietary audio HAL mixer and routing requirements
+        run: |
+          set -euo pipefail
+          {
+            find vendor_extract/lib vendor_extract/lib64 -type f -name '*.so' 2>/dev/null | sort | while read -r f; do
+              case "$f" in
+                */audio.primary*|*/libaudio*|*/libqcompost*|*/libqcomvoice*|*/libaudioroute*|*/libmixer*|*/libq6*)
+                  echo "===== $f ====="
+                  strings -a "$f" | grep -Eai 'SLIMBUS|MI2S|PCM_RX|PCM_TX|AFE|ADM|ASM|Q6VOICE|VOICE_(RX|TX)|BT[_ -]?(SCO|HFP)|SCO|HFP|SPKR|SPEAKER|HEADSET|EARPIECE|HANDSET|MIC|MIXER|SND_DEVICE|AUDIO_(RX|TX)|PRI_MI2S|SEC_MI2S|QUAT_MI2S|TERT_MI2S|TDM' | sort -u | head -300 || true
+                  ;;
+              esac
+            done
+          } | tee audit/hal/vendor-audio-mixer-controls.txt
+
+      - name: Extract RR mixer XML control and path names
+        run: |
+          set -euo pipefail
+          {
+            find vendor_extract -type f \( -iname 'mixer_paths*.xml' -o -iname 'audio_platform_info*.xml' \) -print | sort | while read -r f; do
+              echo "===== $f ====="
+              grep -oE '<ctl[[:space:]]+name="[^"]+"' "$f" | sed -E 's/.*name="([^"]+)"/CTL: \1/' | sort -u || true
+              grep -oE '<path[[:space:]]+name="[^"]+"' "$f" | sed -E 's/.*name="([^"]+)"/PATH: \1/' | sort -u || true
+            done
+          } | tee audit/hal/vendor-mixer-controls.txt
+      - name: Upload compact HAL interface audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lineage-24-vendor-HAL-kernel-ABI-audit
+          path: audit/hal/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Print compact HAL interface audit
+        run: |
+          cat audit/hal/vendor-hal-kernel-interfaces.txt
+          cat audit/hal/vendor-fstab-usb-modules-firmware.txt
+          cat audit/hal/vendor-all-hal-abi.txt
+
+      - name: Upload audit report and extracted modules
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lineage-24-vendor-audit-erofs
+          path: |
+            audit/
+            vendor_extract/
+            direct_vendor_extract/
+            vendor_lineage_direct.img
+            vendor-sha256.txt
+            vendor-transfer-list-head.txt
+            vendor-input-sizes.txt
+          if-no-files-found: error
