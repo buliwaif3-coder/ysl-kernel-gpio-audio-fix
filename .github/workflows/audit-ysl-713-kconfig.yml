@@ -142,7 +142,8 @@ jobs:
             echo "=== Critical YSL hardware declarations ==="
             grep -niE 'compatible|model|memory|reserved-memory|chosen|bootargs|mdss|display|panel|sdhci|mmc|camss|camera|s5k|sound_card|speaker|aw8738|aw2013|wcnss|modem|mpss|mba|q6|rmtfs|smem|smp2p|ipa|rmnet|gpio|regulator|pinctrl|iommu|smmu|interconnect' "$DTS" || true
             echo "=== Candidate MSM8953 common DTSI files ==="
-            find "$SRC/arch/arm64/boot/dts" -type f ( -iname "*8953*common*" -o -iname "*xiaomi*common*" ) -print | sort || true
+            find "$SRC/arch/arm64/boot/dts" -type f -iname "*8953*common*" -print | sort || true
+            find "$SRC/arch/arm64/boot/dts" -type f -iname "*xiaomi*common*" -print | sort || true
             echo "=== Referenced include files ==="
             python3 - "$DTS" <<'PY'
           import pathlib,re,sys
