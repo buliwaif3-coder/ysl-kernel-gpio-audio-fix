@@ -126,4 +126,4 @@ require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
         "DBUS_SYSTEM_BUS_ADDRESS unix:path=/data/vendor/dbus/system_bus_socket" in q6voiced_rc and
         "init.svc.vendor.dbus-daemon=running" in q6voiced_rc,
         "q6voiced waits for D-Bus and uses MSM8953 voice PCM 0,4")
-\nprint("\n".join(report))
+print("\n".join(report))
