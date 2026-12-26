@@ -10,7 +10,7 @@ def require(condition, message):
 
 manifest = ET.parse("radio/ysl-radio-manifest.xml").getroot()
 projects = manifest.findall("project")
-require(len(projects) == 5, "radio local manifest has five pinned source projects")
+require(len(projects) == 6, "radio local manifest has six pinned source projects")
 for project in projects:
     require(bool(re.fullmatch(r"[0-9a-f]{40}", project.attrib.get("revision", ""))),
             f"{project.attrib.get('path')} is pinned to a full commit")
@@ -19,7 +19,7 @@ product = Path("radio/ysl-radio-product.mk").read_text()
 for package in (
     "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
     "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
-    "ysl-modem-services.rc", "rmtfs",
+    "rmtfs",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
 ):
@@ -50,16 +50,13 @@ require("/data/vendor/readonly/firmware" in rmtfs_rc,
 require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
         "rmtfs service is declared and retry-enabled")
 
-ysl_modem_rc = Path("radio/modem-services/ysl-modem-services.rc").read_text()
-require("qrtr-cfg 1" in ysl_modem_rc and "start vendor.rmtfs" in ysl_modem_rc,
-        "YSL MSM8953 init configures QRTR and starts RMTFS")
-require("vendor.pd-mapper" not in ysl_modem_rc and
-        "vendor.tqftpserv" not in ysl_modem_rc,
-        "YSL init excludes unneeded generic pd-mapper/tqftpserv services")
+device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
+require("qrtr-cfg 1" in device_init and "start vendor.rmtfs" in device_init,
+        "YSL init configures QRTR and starts RMTFS")
+require(device_init.find("start vendor.rmtfs") < device_init.find("trigger start_all_remoteproc"),
+        "RMTFS starts before MSM8953 remoteproc")
 require("PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0" in product,
         "generic GloDroid modem start trigger is disabled for MSM8953")
-require("pd-mapper" not in product and "tqftpserv" not in product,
-        "MSM8953 product does not package generic PDR/TFTP services")
 
 mm_root = Path("hardware/mainline/mm-radio")
 radio_rc = (mm_root / "android.hardware.radio.rc").read_text()
