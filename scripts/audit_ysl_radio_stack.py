@@ -45,7 +45,7 @@ for name, path in modules.items():
     require(f'name: "{name}"' in data, f"Soong module {name} exists in {path}")
 
 rmtfs_rc = Path("external/linux-msm/rmtfs/rmtfs.rc").read_text()
-require("/data/vendor/readonly/firmware" in rmtfs_rc,
+require("/vendor/firmware_mnt" in rmtfs_rc,
         "rmtfs sets the mainline firmware-class root")
 require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
         "rmtfs service is declared and retry-enabled")
