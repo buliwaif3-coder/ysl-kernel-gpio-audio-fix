@@ -127,6 +127,19 @@ new_signal_args = """\t\tint old_state, new_state;
 \t\t(void)reason;
 """
 q6voiced_data = q6voiced_c.read_text()
+# tinyalsa/asoundlib.h exposes struct timespec in its public prototypes;
+# include the defining libc header before tinyalsa rather than suppressing
+# the warning or weakening the -Werror host/target build.
+if "#include <time.h>" not in q6voiced_data:
+    tinyalsa_include = "#include <tinyalsa/asoundlib.h>"
+    if q6voiced_data.count(tinyalsa_include) != 1:
+        raise SystemExit("q6voiced tinyalsa include did not match pinned source")
+    q6voiced_data = q6voiced_data.replace(
+        tinyalsa_include, "#include <time.h>\\n" + tinyalsa_include, 1
+    )
+    q6voiced_c.write_text(q6voiced_data)
+elif q6voiced_data.count("#include <time.h>") != 1:
+    raise SystemExit("q6voiced has unexpected duplicate time.h includes")
 if new_signal_args not in q6voiced_data:
     if q6voiced_data.count(old_signal_args) != 1:
         raise SystemExit("q6voiced ModemManager StateChanged argument block did not match pinned source")
