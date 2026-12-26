@@ -4,6 +4,9 @@
 
 PRODUCT_PACKAGES += \
     libqrtr \
+    libtinyalsa \
+    q6voiced \
+    q6voiced.rc \
     libqrtr-glib \
     pd-mapper \
     rmtfs \
