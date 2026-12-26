@@ -234,6 +234,10 @@ require(manager_rs.find("ModemProxy::builder(connection)") <
         "feb.modem_path.swap(&RefCell::new(None));" in manager_rs and
         "return Err(error);" in manager_rs,
         "mm-radio resolves D-Bus before slot reservation and rolls back every partial AIDL bind on failure")
+voice_rs = (mm_root / "src/radio/radio_voice.rs").read_text()
+require("shared.voice_proxy = None;" in voice_rs and
+        "shared.calls.clear();" in voice_rs,
+        "mm-radio drops stale call objects when a modem is unbound or a partial bind is rolled back")
 require('IRadioSim/slot1' in radio_rc and
         'IRadioVoice/slot1' in radio_rc and
         'IRadioSim/slot1' in (mm_root / "android.hardware.radio.xml").read_text(),
