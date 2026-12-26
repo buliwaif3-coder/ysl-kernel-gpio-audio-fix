@@ -1,0 +1,26 @@
+# Include from the YSL device/product makefile.
+# AOSPExt's libqmi and ModemManager recipes are patched by
+# scripts/patch_aospext_qrtr.py to enable QRTR transport.
+
+PRODUCT_PACKAGES += \
+    libqrtr \
+    libqrtr-glib \
+    pd-mapper \
+    rmtfs \
+    tqftpserv \
+    android.hardware.mm-radio-service \
+    modem_manager.rc \
+    dbus-daemon \
+    libdbus-1 \
+    libglib-2.0 \
+    libgio-2.0 \
+    libgobject-2.0 \
+    libgmodule-2.0 \
+    libgudev-1.0 \
+    libqmi-glib \
+    qmicli \
+    qmi-proxy \
+    qmi-network \
+    ModemManager \
+    mmcli \
+    libmm-glib
