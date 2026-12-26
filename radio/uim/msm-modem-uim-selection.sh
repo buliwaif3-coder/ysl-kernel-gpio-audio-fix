@@ -8,10 +8,10 @@ TAG="YSL-UIM"
 setprop vendor.modem.uim_selection.status starting
 
 qmi() {
-    /vendor/bin/qmicli --silent -pd qrtr://0 "$@"
+    /vendor/bin/qmicli-ysl --silent -pd qrtr://0 "$@"
 }
 
-if [ ! -x /vendor/bin/qmicli ]; then
+if [ ! -x /vendor/bin/qmicli-ysl ]; then
     log -t "$TAG" "qmicli is missing; skip UIM selection"
     setprop vendor.modem.uim_selection.status no-qmicli
     exit 0
