@@ -195,7 +195,7 @@ old_loop = """\twhile (dbus_connection_read_write(conn, -1)) {
 \t\twhile (msg = dbus_connection_pop_message(conn)) {
 \t\t\thandle_signal(&v, msg, &err);
 \t\t\tif (dbus_error_is_set(&err)) {
-\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\\\n", err.message);
+\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\n", err.message);
 \t\t\t\tdbus_error_free(&err);
 \t\t\t}
 
@@ -207,7 +207,7 @@ new_loop = """\twhile (dbus_connection_read_write(conn, 1000)) {
 \t\twhile (msg = dbus_connection_pop_message(conn)) {
 \t\t\thandle_signal(&v, msg, &err);
 \t\t\tif (dbus_error_is_set(&err)) {
-\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\\\n", err.message);
+\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\n", err.message);
 \t\t\t\tdbus_error_free(&err);
 \t\t\t}
 
