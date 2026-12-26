@@ -1,6 +1,9 @@
 # Re-trigger full LineageOS 24 system/system_ext radio stack audit.
 name: Audit LineageOS 24 system HAL and VINTF for YSL mainline stack
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   push:
