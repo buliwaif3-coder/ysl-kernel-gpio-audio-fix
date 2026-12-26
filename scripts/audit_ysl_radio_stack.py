@@ -93,7 +93,7 @@ require("/dev/block/by-name/modem /vendor/firmware_mnt vfat ro" in fstab,
 require("service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" in rmtfs_rc,
         "qcom-common RMTFS uses read-only EFS and remoteproc synchronization")
 require("    disabled" in rmtfs_rc,
-        "qcom-common RMTFS remains disabled for explicit pre-remoteproc start")
+        "qcom-common RMTFS remains disabled for the YSL-only post-remoteproc start")
 
 mainline_rc = Path("device/mainline/qcom-common/init/init.mainline.qcom.rc").read_text()
 require("on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0" in mainline_rc,
@@ -113,6 +113,11 @@ require("ro.vendor.qcom.soc.enable_modem_services=0" in product and
 soc_product = Path("device/mainline/qcom-common/soc/msm8953/product.mk").read_text()
 require("rmtfs" in soc_product and "rmtfs.rc" in soc_product and "qrtr-cfg" in soc_product,
         "base MSM8953 product supplies qcom-common QRTR and RMTFS packages")
+common_product = Path("device/mainline/qcom-common/mainline_qcom-common.mk").read_text()
+radio_product = Path("device/mainline/qcom-common/optional/radio-hal_mm-radio/product.mk").read_text()
+require("qmi-network" in common_product and "qmicli.vendor" in common_product and
+        "qmi-proxy.vendor" in radio_product,
+        "base qcom-common supplies qmicli, qmi-network and qmi-proxy vendor modules")
 
 mm_root = Path("hardware/mainline/mm-radio")
 radio_rc = (mm_root / "android.hardware.radio.rc").read_text()
