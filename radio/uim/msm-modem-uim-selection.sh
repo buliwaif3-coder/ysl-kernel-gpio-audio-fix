@@ -73,8 +73,8 @@ slot_aid="$(printf '%s\n' "$cards" | awk '
     }
 ')"
 
-slot="\${slot_aid%%|*}"
-aid="\${slot_aid#*|}"
+slot="${slot_aid%%|*}"
+aid="${slot_aid#*|}"
 if [ -z "$slot" ] || [ -z "$aid" ] || [ "$slot_aid" = "$aid" ]; then
     log -t "$TAG" "No USIM application AID found; continue without slot selection"
     setprop vendor.modem.uim_selection.status no-usim
