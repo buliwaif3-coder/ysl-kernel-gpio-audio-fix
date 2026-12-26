@@ -16,6 +16,25 @@ for project in projects:
             f"{project.attrib.get('path')} is pinned to a full commit")
 
 product = Path("radio/ysl-radio-product.mk").read_text()
+
+device_root = Path("device/xiaomi/mi89xx-mainline/mi8953_a")
+board_config = (device_root / "BoardConfig.mk").read_text()
+device_product = (device_root / "device.mk").read_text()
+require("include device/xiaomi/mi89xx-mainline/mi8953_a/ysl-radio-board.mk" in board_config,
+        "mi8953_a BoardConfig includes the YSL radio build fragment")
+require("$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)" in device_product,
+        "mi8953_a device product inherits the YSL radio package fragment")
+for relpath in (
+    "ysl-radio-board.mk",
+    "ysl-radio-product.mk",
+    "radio/uim/Android.bp",
+    "radio/uim/msm-modem-uim-selection.rc",
+    "radio/uim/msm-modem-uim-selection.sh",
+    "radio/q6voiced/Android.bp",
+    "radio/q6voiced/q6voiced.rc",
+):
+    require((device_root / relpath).is_file(),
+            f"YSL radio build input is installed in device tree: {relpath}")
 for package in (
     "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
     "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
@@ -79,6 +98,11 @@ require('name: "msm-modem-uim-selection"' in uim_bp and
 require("qrtr://0" in uim_sh and "--uim-get-card-status" in uim_sh and
         "--uim-change-provisioning-session" in uim_sh,
         "UIM helper probes the QRTR modem and selects the USIM application")
+require('slot="${slot_aid%%|*}"' in uim_sh and
+        'aid="${slot_aid#*|}"' in uim_sh and r"\\${slot_aid" not in uim_sh,
+        "UIM helper correctly expands the selected slot and AID in shell")
+require((device_root / "radio/uim/msm-modem-uim-selection.sh").read_text() == uim_sh,
+        "installed UIM helper matches the audited source")
 require("init.svc.vendor.rmtfs=running" in uim_rc,
         "UIM selection starts after RMTFS is available")
 require("on property:init.svc.vendor.modem-uim-selection=stopped" in modem_rc and
