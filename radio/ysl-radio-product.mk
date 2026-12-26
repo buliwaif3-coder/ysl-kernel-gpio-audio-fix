@@ -3,14 +3,12 @@
 # scripts/patch_aospext_qrtr.py to enable QRTR transport.
 
 PRODUCT_PACKAGES += \
-    libqrtr \
     libtinyalsa \
     q6voiced \
     q6voiced.rc \
     msm-modem-uim-selection \
     msm-modem-uim-selection.rc \
     libqrtr-glib \
-    rmtfs \
     android.hardware.mm-radio-service \
     modem_manager.rc \
     dbus-daemon \
@@ -28,6 +26,8 @@ PRODUCT_PACKAGES += \
     mmcli \
     libmm-glib
 
-# Override the generic GloDroid modem service switch for MSM8953. The YSL
-# YSL init fragment starts QRTR configuration and RMTFS.
-PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0
+# Suppress the generic qcom-common modem start action. YSL starts RMTFS
+# itself after modules load and before start_all_remoteproc.
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.qcom.soc.enable_modem_services=0 \
+    vendor.qcom.soc.enable_modem_services=0
