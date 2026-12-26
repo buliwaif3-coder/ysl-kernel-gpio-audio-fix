@@ -139,3 +139,26 @@ The user's fork `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, 
 GloDroid's integration pattern enables D-Bus, GLib, libgudev, libqmi, libqrtr, libmbim, ModemManager and the mm-radio service through AOSPExt/product configuration. The manifest pins D-Bus 1.15.2, libqmi 1.33.2, ModemManager commit `aa28fc7a9ea67df99229a4d72ff2294d5bbbe456`, GLib commit `5218765de210fe3f873af2d12bb605cf235031c5` and libgudev 237. These are integration references, not yet built or validated on MSM8953/YSL.
 
 The next concrete blockers are: verify the missing MSM8953 firmware service providers in system/APEX; reproduce the paired kernel config and module ABI; then build and integrate the QRTR-native userspace/HAL and test modem discovery on device. No RIL integration, kernel compile, flashable ZIP or device write has been performed.
+
+
+## Exact mainline modem service gap and firmware path (2026-12-26)
+
+The paired vendor's `fstab.mi8953_a` mounts `/dev/block/by-name/modem` read-only at `/vendor/firmware_mnt`. This is where the modem firmware is expected to come from; it is separate from the vendor image and must not be erased by a ROM installer. The YSL directory in the vendor image contains Adreno A506 ZAP firmware, not the modem firmware itself.
+
+The exact Linux 7.1.3 config was extracted from the embedded IKCONFIG block in the boot payload. Relevant values:
+
+- `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m`, `CONFIG_QCOM_QMI_HELPERS=m`.
+- `CONFIG_QCOM_RMTFS_MEM=m`, `CONFIG_QCOM_Q6V5_MSS=m`.
+- `CONFIG_QCOM_PDR_HELPERS=m`, `CONFIG_QCOM_PDR_MSG=m`.
+- `CONFIG_QCOM_PD_MAPPER` is not set. The userspace `pd-mapper` daemon is therefore required for this exact kernel configuration; the kernel's PDR helper modules do not replace it.
+
+The vendor init calls `start vendor.pd-mapper`, `start vendor.tqftpserv`, and `start vendor.rmtfs`, but the full vendor and system/system_ext/product inventories contain none of those binaries or service definitions. The vendor contains `qrtr-cfg` and `rmtfs_mem.ko`, but not the userspace daemons. This is a confirmed missing layer in the paired release.
+
+Android packaging candidates inspected:
+
+- `linux-msm/pd-mapper`: upstream Android.bp exists; no init_rc is supplied. Add a `vendor.pd-mapper` service definition in the device overlay.
+- `sm4250-bengal/android_external_linux_msm_tqftpserv`, branch `bengal-24.0`: Android.bp and `tqftpserv.rc`; its path translator supports `/readonly/vendor/firmware_mnt/image/`, matching the paired vendor fstab.
+- `sm4250-bengal/android_external_linux_msm_rmtfs`, branch `bengal-24.0`: Android.bp and `rmtfs.rc`; its first-test service uses read-only EFS mode `-r`, partition lookup by name and `libqrtr`.
+- The user's `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, branch `lineage-24.0`: Android AIDL Radio v3 service. It still requires the full ModemManager/D-Bus/libqmi/libqrtr userspace and product/VINTF/SELinux integration.
+
+No modem daemon has been built or integrated and no YSL runtime test has been performed. Before using the rmtfs service, verify that YSL exposes `modemst1`, `modemst2`, `fsg`, and `fsc` under `/dev/block/by-name`.
