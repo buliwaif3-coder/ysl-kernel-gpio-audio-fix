@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
 
-root = Path("external-aospext")
+root = Path("glodroid/vendor/aospext")
 
 def replace_once(path: Path, old: str, new: str, label: str) -> None:
     text = path.read_text()
