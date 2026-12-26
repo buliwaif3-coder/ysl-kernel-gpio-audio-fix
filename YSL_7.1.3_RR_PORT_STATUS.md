@@ -84,6 +84,8 @@ The release `updater-script` asserts `mi8953_a` and targets `/dev/block/by-name/
 
 A separate source/image audit is recorded in `YSL_7.1.3_RIL_PORT_AUDIT.md`. The Android 17 mainline vendor ships a 64-bit `libreference-ril.so` that explicitly opens `/dev/qmi`. Vendor init enables QRTR for MSM8953, and the vendor VINTF manifest has no radio HAL declaration. The public mainline kernel branch inspected uses QMI over QRTR, but the exact 7.1.3 source archive still needs a definitive search for a `/dev/qmi` character-device provider. The audited vendor partition does not include ModemManager/mm-radio; the system/system_ext audit is still required. Preferred candidate is libqrtr + libqmi + ModemManager + mm-radio AIDL, following the GloDroid integration pattern, subject to MSM8953 modem discovery testing. Do not mix the legacy YSL QCRIL blobs into this stack. No RIL port, ZIP, or device test is complete.
 
+An exact-source follow-up workflow, `.github/workflows/audit-ysl-713-radio-abi.yml`, now downloads and SHA-verifies the pinned `linux-7.1.3-main.zip` and audits `/dev/qmi`/QRTR implementation and Kconfig in that exact archive. It is audit-only; it does not compile or flash. Its result is still pending.
+
 ## Current decision
 
 **Do not compile or flash the full RR/4.19-vendor target yet.** The device-specific panel, sensor, audio machine, AW8738 and charger/fuel-gauge options have been corrected in the planned config, but the proprietary graphics/camera ABI blockers remain real and are guarded against.
