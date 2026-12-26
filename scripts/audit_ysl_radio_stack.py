@@ -17,7 +17,7 @@ for project in projects:
 
 product = Path("radio/ysl-radio-product.mk").read_text()
 for package in (
-    "libqrtr", "libqrtr-glib", "liblzma", "pd-mapper", "rmtfs", "tqftpserv",
+    "libqrtr", "libqrtr-glib", "pd-mapper", "rmtfs", "tqftpserv",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
 ):
@@ -46,8 +46,13 @@ for name, path in modules.items():
 
 pd_bp = Path("external/linux-msm/pd-mapper/Android.bp").read_text()
 require('init_rc: ["pd-mapper.rc"]' in pd_bp, "pd-mapper installs its init service")
-require('"lzma_decomp.c"' in pd_bp and '"liblzma"' in pd_bp,
-        "pd-mapper links LZMA support for .jsn.xz maps")
+pd_c = Path("external/linux-msm/pd-mapper/pd-mapper.c").read_text()
+json_c = Path("external/linux-msm/pd-mapper/json.c").read_text()
+require('".jsn"' in pd_c and '".jsn.xz"' not in pd_c,
+        "pd-mapper only enumerates plain .jsn maps on YSL")
+require("lzma_decomp" not in json_c and "<lzma.h>" not in json_c and
+        '"lzma_decomp.c"' not in pd_bp and '"liblzma"' not in pd_bp,
+        "pd-mapper avoids incompatible Android 7-Zip liblzma ABI")
 pd_rc = Path("external/linux-msm/pd-mapper/pd-mapper.rc").read_text()
 require("service vendor.pd-mapper /vendor/bin/pd-mapper" in pd_rc and
         "restart_period 5" in pd_rc, "pd-mapper service retries after early boot race")
