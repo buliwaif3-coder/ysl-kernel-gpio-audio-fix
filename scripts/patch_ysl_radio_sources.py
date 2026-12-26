@@ -46,7 +46,7 @@ rmtfs_rc = rmtfs_root / "rmtfs.rc"
 write_once(
     rmtfs_rc,
     "write /sys/module/firmware_class/parameters/path /vendor/firmware",
-    "write /sys/module/firmware_class/parameters/path /data/vendor/readonly/firmware",
+    "write /sys/module/firmware_class/parameters/path /vendor/firmware_mnt",
     "YSL firmware-class path",
 )
 add_service_options(rmtfs_rc, "vendor.rmtfs", "    class late_start\n")
@@ -59,10 +59,6 @@ write_once(
     "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n    trigger start_all_remoteproc\n",
     "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n"
     "    exec - root -- /vendor/bin/qrtr-cfg 1\n"
-    "    mkdir /data/vendor/readonly 0775 root radio\n"
-    "    mkdir /data/vendor/readonly/firmware 0775 root radio\n"
-    "    mkdir /data/vendor/readonly/firmware/image 0775 root radio\n"
-    "    mkdir /data/vendor/readwrite 0775 root radio\n"
     "    write /sys/class/firmware/timeout 1\n"
     "    start vendor.rmtfs\n"
     "    trigger start_all_remoteproc\n",
@@ -128,7 +124,7 @@ if rmtfs_start < 0:
 rmtfs_block = rmtfs_data[rmtfs_start:]
 if "    disabled\n" not in rmtfs_block or "    restart_period 5\n" not in rmtfs_block:
     raise SystemExit("RMTFS service is not disabled/retry-enabled for explicit start")
-if "/data/vendor/readonly/firmware" not in rmtfs_data:
+if "/vendor/firmware_mnt" not in rmtfs_data:
     raise SystemExit("YSL firmware-class path was not installed")
 device_init_data = read(device_init)
 rmtfs_start_index = device_init_data.find("    start vendor.rmtfs")
