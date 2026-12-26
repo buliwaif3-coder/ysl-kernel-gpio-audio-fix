@@ -103,3 +103,17 @@ Findings in that exact source archive:
 **Updated compatibility decision:** the shipped vendor `libreference-ril.so` expects `/dev/qmi`, while the exact 7.1.3 source implements QMI over QRTR sockets and has no matching character-device provider in the audited source. Do not try to launch that reference RIL as-is with this kernel. A compatibility shim would be a separate engineering project and is not the preferred route. Continue evaluating the QRTR-native `libqrtr + libqmi + ModemManager + mm-radio` stack instead.
 
 The complete system/system_ext audit has not yet run, so availability of ModemManager, libqmi/libqrtr and mm-radio in the system partition remains unverified. No RIL integration, build, ZIP or device flash has been performed.
+
+
+## Exact LineageOS 24 system/system_ext radio audit — completed 2026-12-26
+
+The system payload was reconstructed from the exact release transfer-list and Brotli payload in GitHub Actions. The extracted filesystem is Android 17 / SDK 37, arm64-v8a. The audit searched the complete extracted system tree for radio/RIL executables, shared libraries, init rc declarations, VINTF declarations, ModemManager, qmicli, libqmi, libqrtr, mm-radio, D-Bus and QRTR integration.
+
+Findings:
+- No system-side rild, libreference-ril, android.hardware.radio service implementation, Qualcomm QCRIL, ModemManager, libqmi, libqrtr, mm-radio, qmicli, qmi-proxy or D-Bus modem service was found in the extracted system payload.
+- The framework compatibility matrices do request the Android radio HAL families (config/data/messaging/modem/network/SIM/voice), but the system manifest does not provide a radio HAL declaration. The earlier vendor audit likewise found no radio HAL declaration in vendor VINTF.
+- The vendor partition's libreference-ril.so is therefore not complemented by a matching system-side radio service, and in any case it expects /dev/qmi, which the exact 7.1.3 kernel source does not provide.
+
+**Updated decision:** the QRTR-native stack is not already present to enable by toggling a property. This requires a real system-side integration (libqrtr + libqmi + ModemManager + Android AIDL mm-radio), plus matching init/VINTF/SELinux/product-package integration and MSM8953 modem discovery validation. The existing reference RIL cannot simply be started, and legacy QCRIL blobs must not be mixed into this architecture. No RIL integration, kernel build, flashable ZIP or device flash has been performed.
+
+Artifact: GitHub Actions run 51977720172, artifact Lineage-24-system-HAL-VINTF-audit. Exact-source QRTR transport audit: run 51977674259, artifact YSL-7.1.3-exact-source-radio-transport-audit.
