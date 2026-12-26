@@ -145,9 +145,12 @@ require('name: "msm-modem-uim-selection"' in uim_bp and
 require("qrtr://0" in uim_sh and "--uim-get-card-status" in uim_sh and
         "--uim-change-provisioning-session" in uim_sh,
         "UIM helper probes the QRTR modem and selects the USIM application")
-require('slot="${slot_aid%%|*}"' in uim_sh and
-        'aid="${slot_aid#*|}"' in uim_sh and r"\\${slot_aid" not in uim_sh,
-        "UIM helper correctly expands the selected slot and AID in shell")
+require('QMICLI="/vendor/bin/qmicli-ysl"' in uim_sh and
+        "qmi --uim-noop" in uim_sh and
+        "grep \"Card state: 'present'\" -m1 -B1" in uim_sh and
+        'grep "usim (2)" -m1 -A3' in uim_sh and
+        "activate=no,session-type=primary-gw-provisioning" in uim_sh,
+        "UIM helper follows the MSM8953 reference probe, session reset and first-present-USIM selection flow")
 require((device_root / "radio/uim/msm-modem-uim-selection.sh").read_text() == uim_sh,
         "installed UIM helper matches the audited source")
 require("init.svc.vendor.rmtfs=running" in uim_rc,
