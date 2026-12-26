@@ -97,6 +97,12 @@ fstab = Path("device/xiaomi/mi89xx-mainline/mi8953_a/fstab/fstab.mi8953_a").read
 require("/dev/block/by-name/modem /vendor/firmware_mnt vfat ro" in fstab,
         "MSM8953 fstab mounts the modem partition read-only at firmware_mnt")
 device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
+for partition in ("modemst1", "modemst2", "fsc", "fsg"):
+    require(f"/by-name/{partition} /dev/block/bootdevice/by-name/{partition}" in device_init,
+            f"YSL init publishes EFS partition {partition} before remoteproc")
+require(device_init.find("on post-fs && property:ro.boot.bootdevice=7864900.sdhci") <
+        device_init.find("on post-fs\\n"),
+        "YSL EFS symlinks are declared before the remoteproc post-fs action")
 module_list = Path("device/xiaomi/mi89xx-mainline/mi8953_a/modprobe/mainline/modules.load.normal").read_text().splitlines()
 for module in ("qrtr_smd", "qrtr", "qmi_helpers", "qcom_q6v5_mss", "rmtfs_mem"):
     require(module in module_list, f"YSL normal module list includes {module}")
@@ -108,6 +114,8 @@ require("    disabled" in rmtfs_rc,
         "qcom-common RMTFS remains disabled for the YSL-only post-remoteproc start")
 
 mainline_rc = Path("device/mainline/qcom-common/init/init.mainline.qcom.rc").read_text()
+require("symlink /dev/block/by-name /dev/block/bootdevice/by-name" in mainline_rc,
+        "qcom-common bootdevice alias exposes YSL EFS links under /dev/block/by-name")
 require("on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0" in mainline_rc,
         "YSL-only modem action runs after the common remoteproc sequence")
 ysl_action = mainline_rc.split(
