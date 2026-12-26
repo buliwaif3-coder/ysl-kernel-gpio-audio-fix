@@ -110,6 +110,8 @@ q6voiced_bp = Path("radio/q6voiced/Android.bp").read_text()
 aospext_android_mk = Path("external-aospext/Android.mk").read_text()
 require("meson_q6voiced.mk" in aospext_android_mk,
         "AOSPExt includes the q6voiced Meson recipe")
+require(r"\\ninclude $(LOCAL_PATH)/meson_q6voiced.mk" not in aospext_android_mk,
+        "AOSPExt q6voiced include uses a real Makefile line break")
 require("libdbus-1 libtinyalsa" in q6voiced_mk and
         "dbus-1 tinyalsa" in q6voiced_mk,
         "q6voiced Meson recipe links D-Bus and tinyalsa")
