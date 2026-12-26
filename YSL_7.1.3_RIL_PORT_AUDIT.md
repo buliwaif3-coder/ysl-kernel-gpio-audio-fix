@@ -1,0 +1,82 @@
+# YSL Android 17 / Linux 7.1.3 — RIL and modem-stack audit
+
+## Scope and safety
+
+This is a source/image audit only. No kernel build, flashable ZIP, boot image, or device write was performed. The working RR + golden 4.19 setup remains untouched.
+
+Audited inputs:
+- Exact LineageOS 24 mainline vendor image reconstructed from the release payload and included in the CI artifact `Lineage-24-vendor-audit.zip`.
+- Kernel source: `MrWooltrest/android_kernel_xiaomi_mi8953-mainline`, branch `6.15/android`.
+- Modern AIDL radio reference implementation: `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, branch `lineage-24.0`.
+- GloDroid modem integration example: `GloDroid/glodroid_device`, `common/modem`.
+- Legacy YSL proprietary vendor: `peaktogooo/android_vendor_xiaomi_ysl`, branch `lineage-15.1`.
+
+## Findings from the actual LineageOS 24 vendor image
+
+The vendor build identifies itself as Android 17 / SDK 37, device family `msm8953`, product `mi8953_a`, 64-bit-only userspace.
+
+Radio-related files found:
+- `/vendor/lib64/libreference-ril.so`
+- `/vendor/lib64/android.hardware.radio@1.0.so`
+- `/vendor/lib64/android.hardware.radio@1.1.so`
+- Kernel modules `qmi_helpers.ko`, `qrtr.ko`, `qrtr-smd.ko`, `qrtr-tun.ko`, `rmnet.ko`, and `ipa2-lite.ko`.
+- `/vendor/bin/qrtr-cfg`.
+
+ELF inspection of `libreference-ril.so`:
+- AArch64 ELF shared object, Android API 37.
+- Exports `RIL_Init`.
+- Depends on `liblog.so`, `libcutils.so`, `libutils.so`, `libril.so`, `librilutils.so`, `libc++.so`, `libc.so`, `libm.so`, and `libdl.so`.
+- Embedded strings explicitly reference `/dev/qmi`, including open/read/write error paths. This is a userspace RIL that expects a QMI character-device endpoint; it is not evidence of a complete working radio stack by itself.
+
+Vendor init does some modem transport setup:
+- For `MSM8953`, `init.mainline.qcom.msm8953.rc` sets `ro.vendor.qcom.soc.enable_modem_services=1`.
+- `init.mainline.qcom.rc` then runs `qrtr-cfg 1`, and attempts to start `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`.
+- The audited vendor image includes the QRTR/QMI modules and the `qrtr-cfg` binary.
+
+Important gaps in the audited vendor partition:
+- Its `etc/vintf/manifest.xml` contains only the manifest header, target level and sepolicy version; it declares no radio HAL.
+- The vendor init files inspected do not declare/start `rild`, `libreference-ril`, an Android Radio AIDL service, ModemManager, or mm-radio.
+- The vendor artifact inventory did not contain `ModemManager`, `libqmi-glib`, `libqrtr-glib`, `android.hardware.mm-radio-service`, or their init/VINTF integration. These could still exist in system/system_ext; that partition must be checked before concluding they are absent from the complete ROM.
+- The vendor init references `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`, but their service declarations/binaries were not present in the audited vendor artifact listing. Their actual providers and runtime availability remain to be traced across all partitions.
+
+## Kernel transport compatibility
+
+The mainline kernel tree contains the Qualcomm QMI core (`drivers/soc/qcom/qmi_interface.c`) implemented over QRTR sockets, plus QRTR and Qualcomm RMNET networking support. The vendor image packages the corresponding QRTR/QMI/RMNET modules.
+
+The kernel source tree search did not find a driver implementing the `/dev/qmi` character device expected by the shipped `libreference-ril.so`. The in-tree QMI core uses the QRTR transport; it is not interchangeable with a QMI character node. Therefore, pairing the shipped reference-RIL with this kernel is currently an unproven and likely broken path unless a separate `/dev/qmi` provider exists elsewhere or is added.
+
+## Better-supported architecture candidate: ModemManager + mm-radio
+
+The mainline Android radio project `android_hardware_mainline_mm-radio` is an AIDL Radio HAL for Android 13+ that forwards Android radio requests to ModemManager over D-Bus. Its Android 17-era branch declares AIDL Radio Config, Data, Messaging, Modem, Network, SIM and Voice instances.
+
+GloDroid's integration example supplies the missing software stack as a set:
+- libqrtr
+- libqmi
+- ModemManager
+- D-Bus / GLib / libgudev
+- mm-radio AIDL HAL
+- matching init service files, VINTF declarations, product packages and SELinux file contexts.
+
+This architecture matches the QRTR-oriented kernel transport much better than assuming that `libreference-ril.so` can use `/dev/qmi`. It is a port candidate, not yet proven on YSL: modem enumeration and QMI service discovery on the MSM8953 modem must be verified.
+
+## Legacy YSL QCRIL is a separate stack
+
+The older YSL vendor tree contains Qualcomm's proprietary QCRIL family:
+- `libril-qc-qmi-1.so`, `librilqmiservices.so`
+- `libqmi.so`, `libqmi_cci.so`, `libqmi_client_qmux.so`, `libqmiservices.so`
+- Qualcomm Radio HAL libraries and IMS services/daemons
+- `netmgrd` and related Qualcomm network configuration.
+
+That is a legacy Qualcomm userspace built around QCRIL/QMUX-era integration. It must not be blindly mixed with the mainline QRTR/ModemManager design or treated as a drop-in replacement for the Android 17 AIDL HAL.
+
+## Current decision
+
+1. Do not copy the old QCRIL blobs into the Android 17 mainline vendor.
+2. Do not assume the shipped `libreference-ril.so` works: its `/dev/qmi` expectation has no matching in-tree kernel character driver identified so far.
+3. Continue with a system/system_ext audit to locate any existing ModemManager, libqmi/libqrtr and mm-radio components, and inspect the exact AIDL VINTF/init declarations.
+4. If absent, prepare a controlled build-time integration of the GloDroid-style libqrtr + libqmi + ModemManager + mm-radio stack, then validate MSM8953 QRTR service discovery and modem operation before producing a flashable package.
+5. Do not claim SIM, SMS, voice calls, IMS or mobile data work until each has been demonstrated on device.
+
+## Status
+
+The radio port is not complete. The strongest current route is QRTR + libqmi + ModemManager + mm-radio. No ZIP has been built and nothing has been flashed.
