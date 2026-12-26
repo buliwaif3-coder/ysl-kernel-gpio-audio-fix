@@ -82,6 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/audit_ysl_radio_stack.py
+          sh -n radio/uim/msm-modem-uim-selection.sh
           for d in external-aospext external/linux-msm/qrtr external/linux-msm/tqftpserv external/linux-msm/rmtfs external/linux-msm/pd-mapper external/libqrtr-glib hardware/mainline/mm-radio; do
             git -C "$d" diff --check
           done
