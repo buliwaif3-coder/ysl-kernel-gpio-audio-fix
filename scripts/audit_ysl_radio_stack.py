@@ -107,6 +107,49 @@ require("BOARD_BUILD_AOSPEXT_Q6VOICED := true" in q6board and
         "BOARD_Q6VOICED_SRC_DIR := external/q6voiced" in q6board,
         "YSL BoardConfig enables q6voiced and points to its pinned source")
 
+# Audit the actual pinned AOSPExt cross-build contract. The generated .pc
+# files are intentionally metadata-only: AOSP supplies headers and linker
+# inputs through LOCAL_SHARED_LIBRARIES and the aospext_cc wrapper.
+aospext_root = Path("glodroid/vendor/aospext")
+meson_cross = (aospext_root / "meson_cross.mk").read_text()
+aospext_flags = (aospext_root / "aospext_get_buildflags.mk").read_text()
+aospext_cross_cfg = (aospext_root / "tools/meson_aosp_cross.cfg").read_text()
+aospext_cc = (aospext_root / "tools/aospext_cc").read_text()
+aospext_dbus = (aospext_root / "meson_dbus.mk").read_text()
+tinyalsa_bp = Path("external/tinyalsa/Android.bp").read_text()
+require("MESON_GEN_PKGCONFIGS := dbus-1 tinyalsa" in q6voiced_recipe and
+        "LOCAL_SHARED_LIBRARIES := libc libdbus-1 libtinyalsa" in q6voiced_recipe,
+        "q6voiced dependencies are declared in AOSP modules and matching Meson pkg-config names")
+require("pkg_config_libdir = base_dir + '/gen'" in aospext_cross_cfg and
+        "create-pkgconfig" in meson_cross and
+        "MESON_GEN_PKGCONFIGS:=$(MESON_GEN_PKGCONFIGS)" in meson_cross,
+        "AOSPExt generates metadata-only pkg-config stubs in the isolated Meson cross sysroot")
+require("system = 'android'" in aospext_cross_cfg and
+        "cpu_family = '$(MESON_CPU_FAMILY)'" in aospext_cross_cfg and
+        "subst arm64,aarch64" in meson_cross,
+        "AOSPExt Meson cross-file targets Android and maps arm64 to aarch64")
+require("aospext_cc" in aospext_cross_cfg and
+        "c_ld = 'lld'" in aospext_cross_cfg and
+        "PRIVATE_ALL_SHARED_LIBRARIES := $(built_shared_libraries)" in aospext_flags and
+        "$(PRIVATE_ALL_SHARED_LIBRARIES)" in aospext_flags and
+        "LINK_ARGS" in aospext_cc,
+        "AOSPExt routes compilation through AOSP clang and injects resolved shared-library link inputs")
+require('name: "libtinyalsa"' in tinyalsa_bp and
+        "vendor_available: true" in tinyalsa_bp and
+        'export_include_dirs: ["include"]' in tinyalsa_bp and
+        all(source in tinyalsa_bp for source in (
+            "mixer.c", "mixer_hw.c", "mixer_plugin.c", "pcm.c",
+            "pcm_hw.c", "pcm_plugin.c", "snd_utils.c",
+        )),
+        "pinned TinyALSA exports vendor headers and the libtinyalsa module required by q6voiced")
+require("libdbus-1" in aospext_dbus and
+        "LOCAL_SHARED_LIBRARIES :=" in aospext_dbus and
+        "include $(LOCAL_PATH)/meson_cross.mk" in aospext_dbus,
+        "pinned AOSPExt builds D-Bus as a vendor library for q6voiced")
+require("LOCAL_MULTILIB := first" in q6voiced_recipe and
+        "LOCAL_VENDOR_MODULE := true" in (aospext_root / "aospext_gen_targets.mk").read_text(),
+        "q6voiced AOSPExt output is a first-architecture vendor executable")
+
 modules = {
     "libqrtr": Path("hardware/mainline/qcom/qrtr/Android.bp"),
     "libqrtr-glib": Path("external/libqrtr-glib/Android.bp"),
