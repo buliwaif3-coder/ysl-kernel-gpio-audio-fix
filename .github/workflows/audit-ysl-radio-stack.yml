@@ -88,13 +88,42 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends gcc pkg-config libdbus-1-dev
 
-      - name: Compile patched q6voiced against pinned tinyalsa and D-Bus headers
+      - name: Compile and link q6voiced with Meson against pinned tinyalsa and D-Bus
         run: |
           set -euo pipefail
-          gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers \
-            -fsyntax-only $(pkg-config --cflags dbus-1) \
-            -Iexternal/tinyalsa/include external/q6voiced/src/q6voiced.c
-          echo "PASS: patched q6voiced C source compiles against pinned LineageOS tinyalsa and system D-Bus headers"
+          sudo apt-get install -y --no-install-recommends meson ninja-build
+          mkdir -p .ci/tinyalsa/lib .ci/tinyalsa/include .ci/tinyalsa/lib/pkgconfig
+          cp -a external/tinyalsa/include/. .ci/tinyalsa/include/
+          gcc -std=gnu11 -fPIC -shared -Iexternal/tinyalsa/include \\
+            external/tinyalsa/mixer.c \\
+            external/tinyalsa/mixer_hw.c \\
+            external/tinyalsa/mixer_plugin.c \\
+            external/tinyalsa/pcm.c \\
+            external/tinyalsa/pcm_hw.c \\
+            external/tinyalsa/pcm_plugin.c \\
+            external/tinyalsa/snd_utils.c \\
+            -ldl -o .ci/tinyalsa/lib/libtinyalsa.so
+          cat > .ci/tinyalsa/lib/pkgconfig/tinyalsa.pc <<EOF
+          prefix=$GITHUB_WORKSPACE/.ci/tinyalsa
+          exec_prefix=$GITHUB_WORKSPACE/.ci/tinyalsa
+          libdir=$GITHUB_WORKSPACE/.ci/tinyalsa/lib
+          includedir=$GITHUB_WORKSPACE/.ci/tinyalsa/include
+
+          Name: tinyalsa
+          Description: Pinned LineageOS tinyalsa host validation build
+          Version: 2.0.0
+          Libs: -L$GITHUB_WORKSPACE/.ci/tinyalsa/lib -ltinyalsa -ldl
+          Cflags: -I$GITHUB_WORKSPACE/.ci/tinyalsa/include
+          EOF
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/.ci/tinyalsa/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          meson setup .ci/q6voiced-build external/q6voiced \\
+            --prefix "$GITHUB_WORKSPACE/.ci/q6voiced-install" \\
+            --libdir lib --buildtype release -Dwerror=true
+          meson compile -C .ci/q6voiced-build
+          meson install -C .ci/q6voiced-build
+          test -x .ci/q6voiced-install/bin/q6voiced
+          ldd .ci/q6voiced-install/bin/q6voiced
+          echo "PASS: Meson built and linked q6voiced against pinned tinyalsa source and D-Bus"
 
       - name: Audit modules, manifest pins, QRTR flags and init ordering
         run: |
