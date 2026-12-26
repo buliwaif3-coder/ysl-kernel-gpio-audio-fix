@@ -233,6 +233,10 @@ require("dependency('dbus-1')" in q6voiced_meson and
 require("org.freedesktop.ModemManager1.Call" in q6voiced_c and
         "pcm_open" in q6voiced_c,
         "q6voiced reacts to ModemManager calls and opens Q6 voice PCM")
+require("DBUS_TYPE_INT32, &old_state" in q6voiced_c and
+        "DBUS_TYPE_INT32, &new_state" in q6voiced_c and
+        "DBUS_TYPE_UINT32, &reason" in q6voiced_c,
+        "q6voiced consumes all three ModemManager Call.StateChanged arguments (i,i,u)")
 require('name: "q6voiced.rc"' in q6voiced_bp,
         "q6voiced init rc is installed in vendor/etc/init")
 require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
