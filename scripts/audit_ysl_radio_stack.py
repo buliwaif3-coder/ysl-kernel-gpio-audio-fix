@@ -101,7 +101,7 @@ for partition in ("modemst1", "modemst2", "fsc", "fsg"):
     require(f"/by-name/{partition} /dev/block/bootdevice/by-name/{partition}" in device_init,
             f"YSL init publishes EFS partition {partition} before remoteproc")
 require(device_init.find("on post-fs && property:ro.boot.bootdevice=7864900.sdhci") <
-        device_init.find("on post-fs\\n"),
+        device_init.find("on post-fs\n"),
         "YSL EFS symlinks are declared before the remoteproc post-fs action")
 module_list = Path("device/xiaomi/mi89xx-mainline/mi8953_a/modprobe/mainline/modules.load.normal").read_text().splitlines()
 for module in ("qrtr_smd", "qrtr", "qmi_helpers", "qcom_q6v5_mss", "rmtfs_mem"):
