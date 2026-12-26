@@ -49,6 +49,8 @@ require("/data/vendor/readonly/firmware" in rmtfs_rc,
         "rmtfs sets the mainline firmware-class root")
 require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
         "rmtfs service is declared and retry-enabled")
+require("/vendor/bin/rmtfs -r -P -o /dev/block/by-name" in rmtfs_rc,
+        "RMTFS starts in read-only EFS mode using by-name partition lookup")
 
 device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
 require("qrtr-cfg 1" in device_init and "start vendor.rmtfs" in device_init,
