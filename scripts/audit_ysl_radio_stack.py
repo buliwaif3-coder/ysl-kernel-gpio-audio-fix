@@ -243,4 +243,26 @@ require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
         "DBUS_SYSTEM_BUS_ADDRESS unix:path=/data/vendor/dbus/system_bus_socket" in q6voiced_rc and
         "init.svc.vendor.dbus-daemon=running" in q6voiced_rc,
         "q6voiced waits for D-Bus and uses MSM8953 voice PCM 0,4")
+
+# Verify hw:0,4 against the pinned MSM8953 machine DTS rather than assuming
+# the PCM index from another Qualcomm device.
+kernel_dtsi = Path("kernel/mainline/msm8953-mainline/arch/arm64/boot/dts/qcom/msm8953.dtsi").read_text()
+ysl_dts = Path("kernel/mainline/msm8953-mainline/arch/arm64/boot/dts/qcom/msm8953-xiaomi-ysl.dts").read_text()
+voice_link_order = [
+    kernel_dtsi.find("mm1-dai-link"),
+    kernel_dtsi.find("mm2-dai-link"),
+    kernel_dtsi.find("mm3-dai-link"),
+    kernel_dtsi.find("mm4-dai-link"),
+    kernel_dtsi.find("voicemmode1-dai-link"),
+]
+require(all(index >= 0 for index in voice_link_order) and
+        voice_link_order == sorted(voice_link_order),
+        "MSM8953 sound-card DTS orders MultiMedia1-4 before VoiceMMode1 (PCM 4)")
+require("sound-dai = <&q6voicedai VOICEMMODE1>;" in kernel_dtsi and
+        "compatible = \"qcom,q6voice-dais\";" in kernel_dtsi,
+        "MSM8953 DTS defines the Q6DSP VoiceMMode1 DAI")
+ysl_sound_card = ysl_dts.split("&sound_card {", 1)[1].split("\n};", 1)[0]
+require('model = "xiaomi-ysl"' in ysl_sound_card and
+        'status = "okay"' in ysl_sound_card,
+        "YSL DTS enables the MSM8953 sound card containing VoiceMMode1")
 print("\n".join(report))
