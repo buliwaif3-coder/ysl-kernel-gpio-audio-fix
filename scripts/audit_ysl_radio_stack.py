@@ -55,7 +55,7 @@ for package in (
     "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
     "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
-    "libqmi-glib", "ModemManager", "libmm-glib",
+    "libqmi-glib", "qmicli-ysl", "ModemManager", "libmm-glib",
 ):
     require(package in product, f"product fragment includes {package}")
 
@@ -72,6 +72,12 @@ for name, data in (("libqmi", aospext_qmi), ("ModemManager", aospext_mm)):
             f"{name} Meson build enables QRTR")
     require("libqrtr-glib" in data and "qrtr-glib:1.5.0" in data,
             f"{name} links the QRTR GLib transport")
+require("TMP_OUT_BIN := qmi-firmware-update qmi-network" in aospext_qmi and
+        "bin:qmicli::qmicli-ysl:" in aospext_qmi,
+        "QRTR-enabled qmicli is installed under collision-free qmicli-ysl name")
+uim_script = Path("radio/uim/msm-modem-uim-selection.sh").read_text()
+require("/vendor/bin/qmicli-ysl" in uim_script,
+        "UIM helper uses the QRTR-enabled YSL qmicli binary")
 
 modules = {
     "libqrtr": Path("hardware/mainline/qcom/qrtr/Android.bp"),
