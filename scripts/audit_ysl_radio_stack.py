@@ -249,6 +249,9 @@ require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
         "DBUS_SYSTEM_BUS_ADDRESS unix:path=/data/vendor/dbus/system_bus_socket" in q6voiced_rc and
         "init.svc.vendor.dbus-daemon=running" in q6voiced_rc,
         "q6voiced waits for D-Bus and uses MSM8953 voice PCM 0,4")
+require("class late_start" in q6voiced_rc and "user audio" in q6voiced_rc and
+        "group audio system" in q6voiced_rc and "restart_period 5" in q6voiced_rc,
+        "q6voiced runs in the audio domain and is configured for supervised restart")
 
 # Verify hw:0,4 against the pinned MSM8953 machine DTS rather than assuming
 # the PCM index from another Qualcomm device.
