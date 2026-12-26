@@ -30,7 +30,9 @@ Therefore, seeing `lk2nd-msm8953 next-7dc1bdb6` is evidence that the first-stage
 
 **Concrete QCDT mismatch:** the header table is QCDT v2 with 9 records. Eight records use SoC 0x125 and Potter board IDs (0x44/0x80a0, 0x44/0x81a0, 0x44/0x81b0, 0x44/0x82a0, 0x45/0x82a0, 0x45/0x82a2, 0x45/0x82b2, 0x46/0x83a0); the ninth is SoC 0x152 / Samsung J8. There is no YSL record for SoC 0x125 / board ID 0x8 / subtype 0. The source repository `msm8953-mainline/lk2nd` does contain `dts/msm8953-xiaomi-ysl.dts` and includes it in `dts/rules.mk`, so the shipped LK2nd DTB table does not match the source tree's full supported-device list.
 
-This is a strong candidate boot blocker if LK2nd relies on this embedded QCDT table. The primary bootloader may still pass an external DTB, so the runtime handoff path must be confirmed before calling this the proven root cause. A separate CI workflow now builds the pinned LK2nd source and requires a YSL QCDT record. Do not flash the release boot image by itself or treat the LK2nd banner as a successful Linux boot.
+This is a strong candidate boot blocker if LK2nd relies on this embedded QCDT table. The primary bootloader may still pass an external DTB, so the runtime handoff path must be confirmed before calling this the proven root cause. A separate CI workflow has now built the pinned LK2nd source successfully: the new image has 50 QCDT records and a YSL entry `soc=0x125/platform=0x8/board=0`, with the `xiaomi,ysl` compatible string. Diagnostic artifact SHA-256: `b8333a2a06bcf3a86d46a165b83f7241ef8825cab983ea7561a1e5bd91438219` (321,552 bytes). This artifact is **only the LK2nd stage**; it does not contain the Linux 7.1.3 kernel and is not a flashable ZIP.
+
+There is also an installation-layout mismatch to resolve: the LK2nd source README says the real Android boot image lives at a 1 MiB offset in the boot partition and is loaded by LK2nd. The release OTA updater instead writes its 17 MiB combined LK2nd+Linux image directly to the start of `/dev/block/by-name/boot`. We must understand the release's custom appended-kernel handoff before combining the new YSL-aware LK2nd with the Linux payload. Do not flash either image yet or treat the LK2nd banner as a successful Linux boot.
 
 ## Matching kernel and vendor ABI
 
@@ -49,6 +51,8 @@ The YSL-specific payload is present:
 The exact kernel config was recovered from the Linux Image's embedded `IKCFG_ST` / `IKCFG_ED` block (CONFIG_IKCONFIG=y). It confirms `CONFIG_LOCALVERSION="-msm8953"`, `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m`, `CONFIG_QCOM_QMI_HELPERS=m`, `CONFIG_QCOM_RMTFS_MEM=m`, `CONFIG_QCOM_Q6V5_MSS=m`, `CONFIG_QCOM_PDR_HELPERS=m`, and `CONFIG_QCOM_PDR_MSG=m`. Importantly, `CONFIG_QCOM_PD_MAPPER` is **not set**.
 
 The vendor's `modules.load.normal` explicitly includes `qrtr_smd`, `qrtr`, `qmi_helpers`, `qcom_q6v5_mss`, `qcom_q6v5_pas`, `pdr_interface`, `qcom_pdr_msg`, `rmtfs_mem` and the Qualcomm remoteproc/audio stack. `init.mi8953_a.rc` loads this module list and triggers `start_all_remoteproc`. The MSM8953 init fragment enables modem services. The exact config is a much stronger basis for reproducing the kernel than the old RR-specific generated config.
+
+The vendor `fstab.mi8953_a` mounts `/dev/block/by-name/modem` read-only at `/vendor/firmware_mnt`. The modem firmware therefore comes from the device's separate `modem` partition, not from `vendor.new.dat.br`. The YSL directory under `/odm/firmware/qcom/msm8953/xiaomi/ysl/` contains Adreno A506 ZAP firmware, not the modem image. The `tqftpserv` Android port's path translator explicitly supports `/readonly/vendor/firmware_mnt/image/`, matching this fstab. Do not erase or replace the modem partition when preparing the ROM.
 
 Do not reuse the old RR build workflow's `-ysl-713-device` localversion or its legacy ION/KGSL/FB_MSM hard gates. The mainline vendor expects the `7.1.3-msm8953+` module ABI and mainline DRM/V4L2/QRTR interfaces. A new kernel build must first reproduce the paired release's config and kernel release, then compare module symbol CRCs before it can replace the release kernel.
 
@@ -74,11 +78,11 @@ The vendor does provide the kernel transport prerequisites:
 - `init.mainline.qcom.msm8953.rc` enables modem services for MSM8953.
 - `init.mainline.qcom.rc` runs `qrtr-cfg 1` and requests `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`.
 
-The full vendor and system/system_ext/product audits found no providers for these services: no `pd-mapper`, `tqftpserv`, or `rmtfs` executable and no corresponding service declarations. The vendor contains only `qrtr-cfg` and the `rmtfs_mem.ko` kernel module. The system APEX inventory contains no modem daemon package.
+The full vendor and system/system_ext/product audits found no providers for these services: no `pd-mapper`, `tqftpserv`, or `rmtfs` executable and no corresponding service declarations. The vendor contains only `qrtr-cfg` and the `rmtfs_mem.ko` kernel module. The system APEX inventory contains no modem daemon package. The fstab does provide the modem firmware partition at `/vendor/firmware_mnt`, so the missing piece is the userspace QRTR/TFTP/EFS service layer, not necessarily the firmware image itself.
 
 Because the exact kernel config has `CONFIG_QCOM_PD_MAPPER` disabled, the userspace `pd-mapper` daemon is required; the kernel's PDR helper modules do not replace that daemon. The upstream `linux-msm/pd-mapper` repository provides an Android.bp but no init_rc, so a `vendor.pd-mapper` service file must be supplied. Android.bp + init_rc ports for `tqftpserv` and `rmtfs` are available in `sm4250-bengal/android_external_linux_msm_tqftpserv` and `sm4250-bengal/android_external_linux_msm_rmtfs`, branch `bengal-24.0`; both depend on userspace `libqrtr`. These are porting candidates, not yet integrated or tested on MSM8953.
 
-This is a confirmed missing userspace layer in the paired release, not merely an absent Android Radio HAL. Without it, the generic init file's `start vendor.pd-mapper`, `start vendor.tqftpserv`, and `start vendor.rmtfs` commands have no service providers.
+This is a confirmed missing userspace layer in the paired release, not merely an absent Android Radio HAL. Without it, the generic init file's `start vendor.pd-mapper`, `start vendor.tqftpserv`, and `start vendor.rmtfs` commands have no service providers. The SM4250 Android port's `rmtfs.rc` uses `-r -P -o /dev/block/by-name -v`, which opens EFS partitions read-only for the first test; `tqftpserv.rc` starts the QRTR TFTP server and creates its writable staging directory. Before using that rmtfs command on YSL, verify the by-name nodes `modemst1`, `modemst2`, `fsg`, and `fsc` exist.
 
 ### Candidate Android radio stack
 
@@ -127,3 +131,10 @@ The boot-handoff CI now extracts the release kernel's embedded `kernel.config`. 
 - The upstream userspace `pd-mapper` source is deprecated only when the in-kernel `CONFIG_QCOM_PD_MAPPER` implementation is enabled; that option is disabled in this exact kernel config, so the userspace daemon is the correct candidate.
 
 No daemon packages have been copied into the Android tree or built yet.
+
+
+## CI results added 2026-12-26
+
+- `Build YSL-aware LK2nd diagnostic (NO FLASH)` passed using `msm8953-mainline/lk2nd` commit `97e15454b9aac5b48ba8bc106db66035c14106c9`. The resulting QCDT table contains the YSL record and 50 total records. [GitHub Actions run](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51980858807).
+- `Audit YSL mainline LK2nd to Linux 7.1.3 handoff (NO FLASH)` passed and extracted the exact embedded kernel config (224,722 bytes; SHA-256 `8aafa7fd6463b9804b7efc2eb24bd5a5c8d0b873f6434566701ea48633b2dbed`). It confirms `CONFIG_QCOM_PD_MAPPER` is not set, while QRTR/QMI/RMTFS/PDR helper modules are enabled. [GitHub Actions run](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51981473629).
+- Both workflows are diagnostic only. No image has been flashed and no device test has been performed.
