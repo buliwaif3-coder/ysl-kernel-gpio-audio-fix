@@ -47,6 +47,12 @@ for package in (
 aospext_qmi = Path("external-aospext/meson_libqmi.mk").read_text()
 aospext_mm = Path("external-aospext/meson_modemmanager.mk").read_text()
 for name, data in (("libqmi", aospext_qmi), ("ModemManager", aospext_mm)):
+    require("AOSPEXT_GEN_PKGCONFIGS :=" in data,
+            f"{name} uses the real AOSPExt pkg-config variable")
+    require("MESON_GEN_PKGCONFIGS" not in data,
+            f"{name} does not use the unsupported Meson variable")
+    require("aospext_cross_compile.mk" in data,
+            f"{name} uses the upstream AOSPExt cross-build pipeline")
     require("-Dqrtr=true" in data and "-Dqrtr=false" not in data,
             f"{name} Meson build enables QRTR")
     require("libqrtr-glib" in data and "qrtr-glib:1.5.0" in data,
@@ -130,6 +136,11 @@ require("meson_q6voiced.mk" in aospext_android_mk,
         "AOSPExt includes the q6voiced Meson recipe")
 require(r"\ninclude $(LOCAL_PATH)/meson_q6voiced.mk" not in aospext_android_mk,
         "AOSPExt q6voiced include uses a real Makefile line break")
+require("AOSPEXT_BUILD_SYSTEM := meson" in q6voiced_mk and
+        "AOSPEXT_GEN_PKGCONFIGS := dbus-1 tinyalsa" in q6voiced_mk and
+        "aospext_cross_compile.mk" in q6voiced_mk and
+        "meson_cross.mk" not in q6voiced_mk,
+        "q6voiced uses the real AOSPExt Meson cross-build pipeline")
 require("libdbus-1 libtinyalsa" in q6voiced_mk and
         "dbus-1 tinyalsa" in q6voiced_mk,
         "q6voiced Meson recipe links D-Bus and tinyalsa")
