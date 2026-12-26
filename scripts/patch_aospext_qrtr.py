@@ -131,6 +131,15 @@ if new_signal_args not in q6voiced_data:
     if q6voiced_data.count(old_signal_args) != 1:
         raise SystemExit("q6voiced ModemManager StateChanged argument block did not match pinned source")
     q6voiced_c.write_text(q6voiced_data.replace(old_signal_args, new_signal_args, 1))
+# Make PCM startup transactional: failed TX/RX opens are cleaned up and can be retried.
+old_pcm_functions = ["static void q6voiced_open(struct q6voiced *v)","{","\tif (v->tx)","\t\treturn; /* Already active */","","\t/*","\t * Opening the PCM devices starts the stream.","\t * This should be replaced by a codec2codec link probably.","\t */","\tv->tx = pcm_open(v->card, v->device, PCM_IN, &pcm_config_voice_call);","\tv->rx = pcm_open(v->card, v->device, PCM_OUT, &pcm_config_voice_call);","\tif (!pcm_is_ready(v->tx) || pcm_prepare(v->tx))","\t\tperror(\"Failed to open tx\");","\tif (!pcm_is_ready(v->rx) || pcm_prepare(v->rx))","\t\tperror(\"Failed to open rx\");","","\tprintf(\"PCM devices were opened.\\n\");","}","","static void q6voiced_close(struct q6voiced *v)","{","\tif (!v->tx)","\t\treturn; /* Not active */","","\tpcm_close(v->rx);","\tpcm_close(v->tx);","\tv->rx = v->tx = NULL;","","\tprintf(\"PCM devices were closed.\\n\");","}",""]
+new_pcm_functions = ["static void q6voiced_close(struct q6voiced *v)","{","\tif (v->rx) {","\t\tpcm_close(v->rx);","\t\tv->rx = NULL;","\t}","\tif (v->tx) {","\t\tpcm_close(v->tx);","\t\tv->tx = NULL;","\t}","}","","static void q6voiced_open(struct q6voiced *v)","{","\tif (v->tx && v->rx)","\t\treturn; /* Already active */","","\t/* Recover cleanly from an earlier partial/failed open. */","\tq6voiced_close(v);","","\t/*","\t * Opening the PCM devices starts the stream.","\t * This should be replaced by a codec2codec link probably.","\t */","\tv->tx = pcm_open(v->card, v->device, PCM_IN, &pcm_config_voice_call);","\tif (!v->tx || !pcm_is_ready(v->tx) || pcm_prepare(v->tx)) {","\t\tfprintf(stderr, \"Failed to prepare tx PCM\\n\");","\t\tgoto fail;","\t}","\tv->rx = pcm_open(v->card, v->device, PCM_OUT, &pcm_config_voice_call);","\tif (!v->rx || !pcm_is_ready(v->rx) || pcm_prepare(v->rx)) {","\t\tfprintf(stderr, \"Failed to prepare rx PCM\\n\");","\t\tgoto fail;","\t}","","\tprintf(\"PCM devices were opened.\\n\");","\treturn;","","fail:","\tq6voiced_close(v);","}",""]
+q6voiced_data = q6voiced_c.read_text()
+if new_pcm_functions not in q6voiced_data:
+    if q6voiced_data.count(old_pcm_functions) != 1:
+        raise SystemExit("q6voiced PCM open/close block did not match pinned source")
+    q6voiced_data = q6voiced_data.replace(old_pcm_functions, new_pcm_functions, 1)
+    q6voiced_c.write_text(q6voiced_data)
 meson_build = q6voiced_source / "meson.build"
 meson_text = """project('q6voiced', 'c', version: '1.0.0',
         default_options: ['c_std=c11', 'warning_level=2'])
