@@ -555,3 +555,11 @@ on commit `558f9e65d52be2a10ca9c44451ffb84eb3a134d0`.
 and that the retry structure is present. It does not compile the C daemon,
 confirm D-Bus signal delivery, validate ALSA/Q6DSP readiness, or test a
 real call on the YSL handset.
+
+## AIDL radio HAL single-slot registration correction (2026-12-26)
+
+A further review of the pinned `mm-radio` entry point found that upstream `src/main.rs` registers two logical modem frontends (`slot1` and `slot2`), while this YSL target's init rc and VINTF manifest declare only `slot1`. The source patch now limits `MAX_SLOT` to 2 (Rust's exclusive range end), so only the declared `slot1` frontend is registered. The manager's frontend map is also changed from `HashMap` to `BTreeMap`, making first-free-slot selection deterministic.
+
+The audit now checks the one-slot limit and verifies that all six AIDL frontend instances (`Data`, `Messaging`, `Modem`, `Network`, `Sim`, `Voice`) are declared in both init and VINTF, with no `slot2` declaration.
+
+Preceding CI runs #128 and #129 passed the deterministic map change. The single-slot correction is being validated by the next preflight run. This remains source patching/static validation only: no Rust/Soong compilation, vendor image build, or handset modem test has been performed.
