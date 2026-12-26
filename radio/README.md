@@ -69,3 +69,28 @@ No radio package has been built into a complete Android image or tested on
 YSL. Calls, SMS, and mobile data are not claimed to work yet. SELinux policy,
 firmware path details, and the YSL EFS partition mapping still require
 device-level verification.
+
+## Q6DSP voice-call audio
+
+The mainline YSL vendor image includes the `q6voice`, `q6voice-dai`, and
+`q6voice-common` kernel modules. MSM8953's postmarketOS device package uses
+`q6voiced` with `q6voice_card=0` and `q6voice_device=4`; the daemon listens
+for ModemManager call-state signals and opens/closes the Q6 voice PCM streams.
+The Android integration now pins the MIT-licensed `alexander-pav/q6voiced`
+fork, builds it through AOSPExt/Meson against D-Bus and tinyalsa, and starts it
+only after the system D-Bus socket is ready. PCM card/device `0,4` is a
+source-backed starting value, not yet confirmed on the YSL phone.
+
+The MSM8953 postmarketOS package also uses `qrtr`, `rmtfs`,
+`msm-modem-uim-selection`, and `q6voiced`. SIM/UIM slot selection is the
+next integration task; it must run after the modem's QRTR endpoint appears and
+before ModemManager is started.
+
+## Legacy 4.19 vendor branch (diagnostic only)
+
+The separate `inspect-yls-ril-vendor` branch now correctly extracts the RR
+vendor payload as EROFS. Its file inventory shows the old Qualcomm stack:
+`qcrild`, `libqmi_cci`, `libril`, `libreference-ril`, legacy IMS daemons,
+and init rules for `/dev/socket/qmux_radio` and SMD control nodes. This branch
+is retained as a comparison/audit only. None of those legacy QCRIL services
+are part of the Linux 7.1.3 mainline integration path.
