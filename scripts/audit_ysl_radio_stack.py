@@ -66,6 +66,9 @@ for name, path in modules.items():
 rmtfs_rc = Path("external/linux-msm/rmtfs/rmtfs.rc").read_text()
 require("/vendor/firmware_mnt" in rmtfs_rc,
         "rmtfs sets the mainline firmware-class root")
+fstab = Path("device/xiaomi/mi89xx-mainline/mi8953_a/fstab/fstab.mi8953_a").read_text()
+require("/dev/block/by-name/modem /vendor/firmware_mnt vfat ro" in fstab,
+        "MSM8953 fstab mounts the modem partition read-only at firmware_mnt")
 require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
         "rmtfs service is declared and retry-enabled")
 require("/vendor/bin/rmtfs -r -P -o /dev/block/by-name" in rmtfs_rc,
