@@ -83,9 +83,11 @@ only after the system D-Bus socket is ready. PCM card/device `0,4` is a
 source-backed starting value, not yet confirmed on the YSL phone.
 
 The MSM8953 postmarketOS package also uses `qrtr`, `rmtfs`,
-`msm-modem-uim-selection`, and `q6voiced`. SIM/UIM slot selection is the
-next integration task; it must run after the modem's QRTR endpoint appears and
-before ModemManager is started.
+`msm-modem-uim-selection`, and `q6voiced`. A YSL Android UIM-selection
+helper is now included: it waits for QRTR/UIM, selects the first present USIM
+application, and exits non-fatally if no SIM is present. ModemManager is held
+until this one-shot helper finishes. Its behavior still needs testing against
+the YSL modem firmware.
 
 ## Legacy 4.19 vendor branch (diagnostic only)
 
