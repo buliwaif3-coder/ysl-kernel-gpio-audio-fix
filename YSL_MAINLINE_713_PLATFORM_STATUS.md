@@ -532,3 +532,26 @@ GitHub Actions run #122
 passed on commit `0e09a1c2685c60a494116698f23ee41e0e56ea4c`.
 This is a static init-configuration check only; it does not demonstrate
 that init actually starts/restarts q6voiced on a running YSL device.
+
+
+## Persistent Q6DSP PCM retry during active calls (2026-12-26)
+
+A deeper lifecycle review found that cleanup alone was insufficient: if the
+initial PCM open failed and ModemManager emitted no further call-state
+transition, the daemon could remain alive without ever retrying. The source
+patch now tracks `call_active`, uses a one-second D-Bus read timeout, and
+retries PCM setup on each timeout for as long as the call remains active.
+Call removal / transition to a non-active state clears the flag and closes
+both streams. This avoids blocking the D-Bus thread with a long retry loop.
+
+The updated patch application passed GitHub Actions run #124
+[51995157489](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51995157489).
+The expanded static audit, including assertions for the persistent retry
+loop, passed run #125
+[51995169921](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51995169921)
+on commit `558f9e65d52be2a10ca9c44451ffb84eb3a134d0`.
+
+**Limit:** this proves that the pinned source is transformed as intended
+and that the retry structure is present. It does not compile the C daemon,
+confirm D-Bus signal delivery, validate ALSA/Q6DSP readiness, or test a
+real call on the YSL handset.
