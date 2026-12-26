@@ -87,10 +87,10 @@ libgudev, libqmi, and ModemManager.
 2. Apply `scripts/patch_ysl_radio_sources.py` to RMTFS, the shared
    `mi89xx-mainline` device tree, and mm-radio. It sets the YSL
    firmware-class path, starts RMTFS before the MSM8953 remoteproc trigger,
-   gates ModemManager on UIM selection, and gates the AIDL HAL on ModemManager.
-3. Include `ysl-radio-board.mk` from BoardConfig and
-   `ysl-radio-product.mk` from the YSL product/device makefile.
-4. Build the Android vendor image; validate SELinux labels, EFS partition
+   gates ModemManager on UIM selection, gates the AIDL HAL on ModemManager,
+   copies the board/product fragments and Android.bp packages into the
+   `mi8953_a` device tree, and wires them into BoardConfig/device.mk.
+3. Build the Android vendor image; validate SELinux labels, EFS partition
    names, QRTR endpoint discovery, UIM selection, ALSA card/device, and
    actual calls/SMS/data on the phone.
 
