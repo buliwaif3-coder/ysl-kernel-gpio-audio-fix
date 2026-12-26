@@ -60,6 +60,7 @@ actual node presence still requires handset validation.
 - ModemManager is held until the QRTR UIM-selection one-shot finishes; the
   AIDL radio HAL starts only after ModemManager reports running.
 - The upstream HAL creates multiple logical slots and originally stores them in a `HashMap`; that makes the first free slot nondeterministic. The YSL patch changes this to `BTreeMap`, so the first modem binds to `slot1`, which is the slot declared in this target's VINTF and init interface list.
+The target also patches the upstream HAL's frontend count from two to one: only `slot1` is registered, avoiding an undeclared `slot2` service that is absent from this target's VINTF manifest.
 
 ## SIM/UIM selection
 
