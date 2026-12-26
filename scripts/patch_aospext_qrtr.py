@@ -142,6 +142,89 @@ if new_pcm_functions not in q6voiced_data:
         raise SystemExit("q6voiced PCM open/close block did not match pinned source")
     q6voiced_data = q6voiced_data.replace(old_pcm_functions, new_pcm_functions, 1)
     q6voiced_c.write_text(q6voiced_data)
+# Keep retrying a failed PCM open while a call remains active. A single
+# StateChanged event is not guaranteed to be followed by another transition.
+q6voiced_data = q6voiced_c.read_text()
+old_struct = """struct q6voiced {
+\tunsigned int card, device;
+\tstruct pcm *tx, *rx;
+};"""
+new_struct = """struct q6voiced {
+\tunsigned int card, device;
+\tstruct pcm *tx, *rx;
+\tbool call_active;
+};"""
+if new_struct not in q6voiced_data:
+    if q6voiced_data.count(old_struct) != 1:
+        raise SystemExit("q6voiced state structure did not match pinned source")
+    q6voiced_data = q6voiced_data.replace(old_struct, new_struct, 1)
+
+old_ofono = """\tif (dbus_message_is_signal(msg, "org.ofono.VoiceCallManager", "CallAdded")) {
+\t\tq6voiced_open(v);
+\t} else if (dbus_message_is_signal(msg, "org.ofono.VoiceCallManager", "CallRemoved")) {
+\t\tq6voiced_close(v);"""
+new_ofono = """\tif (dbus_message_is_signal(msg, "org.ofono.VoiceCallManager", "CallAdded")) {
+\t\tv->call_active = true;
+\t\tq6voiced_open(v);
+\t} else if (dbus_message_is_signal(msg, "org.ofono.VoiceCallManager", "CallRemoved")) {
+\t\tv->call_active = false;
+\t\tq6voiced_close(v);"""
+if new_ofono not in q6voiced_data:
+    if q6voiced_data.count(old_ofono) != 1:
+        raise SystemExit("q6voiced oFono call signal block did not match")
+    q6voiced_data = q6voiced_data.replace(old_ofono, new_ofono, 1)
+
+old_mm = """\t\tif (mm_state_is_active(new_state))
+\t\t\tq6voiced_open(v);
+\t\telse if (mm_state_is_active(old_state) && !mm_state_is_active(new_state))
+\t\t\tq6voiced_close(v);"""
+new_mm = """\t\tif (mm_state_is_active(new_state)) {
+\t\t\tv->call_active = true;
+\t\t\tq6voiced_open(v);
+\t\t} else if (mm_state_is_active(old_state) && !mm_state_is_active(new_state)) {
+\t\t\tv->call_active = false;
+\t\t\tq6voiced_close(v);
+\t\t}"""
+if new_mm not in q6voiced_data:
+    if q6voiced_data.count(old_mm) != 1:
+        raise SystemExit("q6voiced ModemManager call-state block did not match")
+    q6voiced_data = q6voiced_data.replace(old_mm, new_mm, 1)
+
+old_loop = """\twhile (dbus_connection_read_write(conn, -1)) {
+\t\t// We need to process all received messages
+\t\twhile (msg = dbus_connection_pop_message(conn)) {
+\t\t\thandle_signal(&v, msg, &err);
+\t\t\tif (dbus_error_is_set(&err)) {
+\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\\\n", err.message);
+\t\t\t\tdbus_error_free(&err);
+\t\t\t}
+
+\t\t\tdbus_message_unref(msg);
+\t\t}
+\t}"""
+new_loop = """\twhile (dbus_connection_read_write(conn, 1000)) {
+\t\t// We need to process all received messages
+\t\twhile (msg = dbus_connection_pop_message(conn)) {
+\t\t\thandle_signal(&v, msg, &err);
+\t\t\tif (dbus_error_is_set(&err)) {
+\t\t\t\tfprintf(stderr, "Failed to handle signal: %s\\\\n", err.message);
+\t\t\t\tdbus_error_free(&err);
+\t\t\t}
+
+\t\t\tdbus_message_unref(msg);
+\t\t}
+
+\t\t// Retry every second if the call is active but PCM setup failed.
+\t\tif (v.call_active && (!v.tx || !v.rx))
+\t\t\tq6voiced_open(&v);
+\t}"""
+if new_loop not in q6voiced_data:
+    if q6voiced_data.count(old_loop) != 1:
+        raise SystemExit("q6voiced D-Bus event loop did not match pinned source")
+    q6voiced_data = q6voiced_data.replace(old_loop, new_loop, 1)
+
+q6voiced_c.write_text(q6voiced_data)
+
 meson_build = q6voiced_source / "meson.build"
 meson_text = """project('q6voiced', 'c', version: '1.0.0',
         default_options: ['c_std=c11', 'warning_level=2'])
