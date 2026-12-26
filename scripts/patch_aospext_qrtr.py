@@ -49,3 +49,40 @@ for path in (libqmi, modemmanager):
         raise SystemExit(f"QRTR remains disabled in {path}")
 
 print("AOSPExt libqmi and ModemManager now build with QRTR enabled via libqrtr-glib 1.5.0")
+
+# Add the MSM8953 Q6DSP voice-call helper to the same AOSPExt Meson pipeline.
+android_mk = root / "Android.mk"
+android_data = android_mk.read_text()
+include_line = "include $(LOCAL_PATH)/meson_q6voiced.mk\\n"
+if include_line not in android_data:
+    android_mk.write_text(android_data.rstrip() + "\\n" + include_line)
+
+q6voiced_recipe = root / "meson_q6voiced.mk"
+recipe = """# YSL/MSM8953 Q6DSP voice-call PCM activation helper.
+AOSPEXT_PROJECT_NAME := Q6VOICED
+
+ifneq ($(filter true, $(BOARD_BUILD_AOSPEXT_Q6VOICED)),)
+
+LOCAL_PATH := $(call my-dir)
+include $(CLEAR_VARS)
+
+LOCAL_SHARED_LIBRARIES := libc libdbus-1 libtinyalsa
+MESON_GEN_PKGCONFIGS := dbus-1 tinyalsa
+
+AOSPEXT_GEN_TARGETS := \\
+    bin:q6voiced::q6voiced:
+
+LOCAL_MULTILIB := first
+include $(LOCAL_PATH)/meson_cross.mk
+AOSPEXT_TARGETS_DEP:=$(MESON_GEN_FILES_TARGET)
+AOSPEXT_PROJECT_INSTALL_DIR:=$(dir $(AOSPEXT_TARGETS_DEP))/install
+AOSPEXT_PROJECT_OUT_INCLUDE_DIR:=$(AOSPEXT_PROJECT_INSTALL_DIR)/vendor/include
+include $(LOCAL_PATH)/aospext_gen_targets.mk
+
+endif # BOARD_BUILD_AOSPEXT_Q6VOICED
+"""
+if q6voiced_recipe.exists() and q6voiced_recipe.read_text() != recipe:
+    raise SystemExit("Refusing to overwrite unexpected meson_q6voiced.mk")
+if not q6voiced_recipe.exists():
+    q6voiced_recipe.write_text(recipe)
+print("AOSPExt includes the YSL Q6DSP voice-call helper recipe")
