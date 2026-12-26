@@ -64,6 +64,12 @@ jobs:
           ref: 9841cebbcba93b6188ac2f392d5070c4cdb0d2e1
           path: device/xiaomi/mi89xx-mainline
 
+      - uses: actions/checkout@v4
+        with:
+          repository: msm8953-mainline/linux
+          ref: 7213855948c70fd165356526f1de1c3b6bf4d554
+          path: kernel/mainline/msm8953-mainline
+
       - name: Apply YSL QRTR and init-service patches
         run: |
           set -euo pipefail
@@ -76,7 +82,7 @@ jobs:
           set -euo pipefail
           python3 scripts/audit_ysl_radio_stack.py
           sh -n radio/uim/msm-modem-uim-selection.sh
-          for d in glodroid/vendor/aospext external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline; do
+          for d in glodroid/vendor/aospext external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline kernel/mainline/msm8953-mainline; do
             git -C "$d" diff --check
           done
           {
