@@ -13,7 +13,11 @@ adtbs_marker = "\t$(LOCAL_DIR)/msm8953-xiaomi-vince.dtb \\\n"
 qcdtbs_marker = "\t$(LOCAL_DIR)/sdm450-samsung-r04.dtb \\"
 if rules.count(adtbs_marker) != 1:
     raise SystemExit("Could not uniquely locate ADTBS insertion point")
-if rules.count(qcdtbs_marker) != 1:
+qcdtbs_index = rules.find("QCDTBS +=")
+if qcdtbs_index < 0:
+    raise SystemExit("Could not find QCDTBS assignment")
+qcdtbs_rules = rules[qcdtbs_index:]
+if qcdtbs_rules.count(qcdtbs_marker) != 1:
     raise SystemExit("Could not uniquely locate QCDTBS insertion point")
 
 rules = rules.replace(
@@ -21,11 +25,12 @@ rules = rules.replace(
     adtbs_marker + "\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb \\\n",
     1,
 )
-rules = rules.replace(
+qcdtbs_rules = qcdtbs_rules.replace(
     qcdtbs_marker,
     qcdtbs_marker + "\n\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb\n",
     1,
 )
+rules = rules[:qcdtbs_index] + qcdtbs_rules
 
 dts = '''// SPDX-License-Identifier: GPL-2.0-only
 
