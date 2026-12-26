@@ -102,7 +102,7 @@ Findings in that exact source archive:
 
 **Updated compatibility decision:** the shipped vendor `libreference-ril.so` expects `/dev/qmi`, while the exact 7.1.3 source implements QMI over QRTR sockets and has no matching character-device provider in the audited source. Do not try to launch that reference RIL as-is with this kernel. A compatibility shim would be a separate engineering project and is not the preferred route. Continue evaluating the QRTR-native `libqrtr + libqmi + ModemManager + mm-radio` stack instead.
 
-The complete system/system_ext audit has not yet run, so availability of ModemManager, libqmi/libqrtr and mm-radio in the system partition remains unverified. No RIL integration, build, ZIP or device flash has been performed.
+The complete system/system_ext audit is now recorded below; it found no ModemManager, libqmi/libqrtr or mm-radio in the system payload. No RIL integration, build, ZIP or device flash has been performed.
 
 
 ## Exact LineageOS 24 system/system_ext radio audit — completed 2026-12-26
