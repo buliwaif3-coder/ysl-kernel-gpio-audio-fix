@@ -30,18 +30,6 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          repository: sm4250-bengal/android_external_linux_msm_qrtr
-          ref: 238c95aa55742e824b1be06f405db3bb10cb87f5
-          path: external/linux-msm/qrtr
-
-      - uses: actions/checkout@v4
-        with:
-          repository: sm4250-bengal/android_external_linux_msm_rmtfs
-          ref: 4ec1b1c9e564210c336e96f86ee1bda37756d02d
-          path: external/linux-msm/rmtfs
-
-      - uses: actions/checkout@v4
-        with:
           repository: me-cafebabe-aosp-mainline/android_external_libqrtr-glib
           ref: be40d2d222fcdf2581a4e947db8b09984d7d4deb
           path: external/libqrtr-glib
@@ -88,13 +76,11 @@ jobs:
           set -euo pipefail
           python3 scripts/audit_ysl_radio_stack.py
           sh -n radio/uim/msm-modem-uim-selection.sh
-          for d in glodroid/vendor/aospext external/linux-msm/qrtr external/linux-msm/rmtfs external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline; do
+          for d in glodroid/vendor/aospext external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline; do
             git -C "$d" diff --check
           done
           {
             echo "AOSPExt=$(git -C glodroid/vendor/aospext rev-parse HEAD)"
-            echo "libqrtr=$(git -C external/linux-msm/qrtr rev-parse HEAD)"
-            echo "rmtfs=$(git -C external/linux-msm/rmtfs rev-parse HEAD)"
             echo "libqrtr-glib=$(git -C external/libqrtr-glib rev-parse HEAD)"
             echo "q6voiced=$(git -C external/q6voiced rev-parse HEAD)"
             echo "qcom-common-device=$(git -C device/mainline/qcom-common rev-parse HEAD)"
