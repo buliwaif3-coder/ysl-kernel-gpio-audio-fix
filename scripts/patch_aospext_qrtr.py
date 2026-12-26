@@ -22,7 +22,7 @@ replace_once(
 replace_once(
     libqmi,
     "MESON_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1",
-    "AOSPEXT_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1 qrtr-glib:1.5.0",
+    "MESON_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1 qrtr-glib:1.5.0",
     "libqmi pkg-config dependency",
 )
 replace_once(libqmi, "-Dqrtr=false", "-Dqrtr=true", "libqmi QRTR option")
@@ -35,8 +35,8 @@ replace_once(
 )
 replace_once(
     modemmanager,
-    "AOSPEXT_GEN_PKGCONFIGS := glib-2.0:$(GLIB_VERSION) gmodule-2.0:$(GLIB_VERSION) gobject-2.0:$(GLIB_VERSION) gio-2.0:$(GLIB_VERSION) gio-unix-2.0:$(GLIB_VERSION) dbus-1 qmi-glib:$(LIBQMI_VERSION) gudev-1.0:232 qrtr-glib:1.5.0",
-    "AOSPEXT_GEN_PKGCONFIGS := glib-2.0:2.75.1 gmodule-2.0:2.75.1 gobject-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 dbus-1 qmi-glib:1.33.2 gudev-1.0:232 qrtr-glib:1.5.0",
+    "MESON_GEN_PKGCONFIGS := glib-2.0:2.75.1 gmodule-2.0:2.75.1 gobject-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 dbus-1 qmi-glib:1.33.2 gudev-1.0:232",
+    "MESON_GEN_PKGCONFIGS := glib-2.0:2.75.1 gmodule-2.0:2.75.1 gobject-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 dbus-1 qmi-glib:1.33.2 gudev-1.0:232 qrtr-glib:1.5.0",
     "ModemManager pkg-config dependency",
 )
 replace_once(modemmanager, "-Dqrtr=false", "-Dqrtr=true", "ModemManager QRTR option")
