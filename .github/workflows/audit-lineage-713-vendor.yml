@@ -125,7 +125,7 @@ jobs:
             echo "=== Vendor hardware HALs ==="
             find vendor_extract -type f -path '*/hw/*' 2>/dev/null | sort || true
             echo "=== Vendor APEX HAL packages ==="
-            find vendor_extract/apex -maxdepth 1 -type f -name '*.apex' -printf '%f\\n' 2>/dev/null | sort || true
+            find vendor_extract/apex -maxdepth 1 -type f -name '*.apex' -printf '%f\n' 2>/dev/null | sort || true
             echo "=== Vendor module load list ==="
             cat vendor_extract/etc/modules.load.normal 2>/dev/null || true
             echo "=== MSM8953 modem init fragments ==="
@@ -139,7 +139,7 @@ jobs:
             echo "=== Vendor VINTF manifest ==="
             cat vendor_extract/etc/vintf/manifest.xml 2>/dev/null || true
             echo "=== YSL firmware files ==="
-            find vendor_extract/odm/firmware/qcom/msm8953/xiaomi/ysl -type f -printf '%P %s bytes\\n' 2>/dev/null | sort || true
+            find vendor_extract/odm/firmware/qcom/msm8953/xiaomi/ysl -type f -printf '%P %s bytes\n' 2>/dev/null | sort || true
             echo "=== Vendor camera/audio/display/gralloc related files ==="
             find vendor_extract -type f | grep -Ei '/(camera|audio|gralloc|composer|gpu|display|gsl|ion)' | sort | head -500 || true
             echo "=== Xiaomi ALSA UCM profiles ==="
