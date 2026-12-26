@@ -79,6 +79,34 @@ uim_script = Path("radio/uim/msm-modem-uim-selection.sh").read_text()
 require("/vendor/bin/qmicli-ysl" in uim_script,
         "UIM helper uses the QRTR-enabled YSL qmicli binary")
 
+q6voiced_recipe = Path("glodroid/vendor/aospext/meson_q6voiced.mk").read_text()
+q6voiced_meson = Path("external/q6voiced/meson.build").read_text()
+aospext_android_mk = Path("glodroid/vendor/aospext/Android.mk").read_text()
+require("include $(LOCAL_PATH)/meson_q6voiced.mk" in aospext_android_mk,
+        "pinned AOSPExt Android.mk includes the q6voiced recipe")
+for token in (
+    "AOSPEXT_PROJECT_NAME := Q6VOICED",
+    "BOARD_BUILD_AOSPEXT_Q6VOICED",
+    "LOCAL_SHARED_LIBRARIES := libc libdbus-1 libtinyalsa",
+    "MESON_GEN_PKGCONFIGS := dbus-1 tinyalsa",
+    "bin:q6voiced::q6voiced:",
+    "include $(LOCAL_PATH)/meson_cross.mk",
+    "include $(LOCAL_PATH)/aospext_gen_targets.mk",
+):
+    require(token in q6voiced_recipe, f"q6voiced AOSPExt recipe contains {token}")
+for token in (
+    "project('q6voiced', 'c'",
+    "dependency('dbus-1')",
+    "dependency('tinyalsa')",
+    "'src/q6voiced.c'",
+    "dependencies: [dbus_dep, tinyalsa_dep]",
+):
+    require(token in q6voiced_meson, f"q6voiced Meson project contains {token}")
+q6board = Path("radio/ysl-radio-board.mk").read_text()
+require("BOARD_BUILD_AOSPEXT_Q6VOICED := true" in q6board and
+        "BOARD_Q6VOICED_SRC_DIR := external/q6voiced" in q6board,
+        "YSL BoardConfig enables q6voiced and points to its pinned source")
+
 modules = {
     "libqrtr": Path("hardware/mainline/qcom/qrtr/Android.bp"),
     "libqrtr-glib": Path("external/libqrtr-glib/Android.bp"),
