@@ -143,10 +143,11 @@ jobs:
                           "CONFIG_IKCONFIG=", "CONFIG_IKCONFIG_PROC="
                       )
                       selected = [line for line in cfg_text.splitlines()
-                                  if any(line.startswith(key) for key in wanted)]
+                                  if any(line.startswith(key) for key in wanted)
+                                  or line.startswith("# CONFIG_QCOM_PD_MAPPER")]
                       log(f"embedded_kernel_config_bytes={len(cfg)} sha256={hashlib.sha256(cfg).hexdigest()}")
                       log("embedded_kernel_config_options=" + " | ".join(selected))
-                      if "# CONFIG_QCOM_PD_MAPPER is not set" in selected:
+                      if "# CONFIG_QCOM_PD_MAPPER is not set" in cfg_text:
                           log("USERSPACE_PD_MAPPER_REQUIRED_BY_KERNEL_CONFIG=True")
                   else:
                       log("EMBEDDED_KERNEL_CONFIG_NOT_FOUND")
