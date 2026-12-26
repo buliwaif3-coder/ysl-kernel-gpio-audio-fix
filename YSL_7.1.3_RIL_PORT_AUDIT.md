@@ -33,11 +33,11 @@ Vendor init does modem transport setup:
 - The qcom-common `init.mainline.qcom.rc` runs the `start_modem_services` action after the remoteproc sequence. Its generic action loads `rmnet.ko`, runs `qrtr-cfg 1`, and starts the generic modem services.
 - The audited prebuilt vendor image includes the QRTR/QMI/RMNET modules and `qrtr-cfg`; the userspace providers are supplied by the mainline qcom-common/hardware source projects during the full Android build, not by that vendor blob alone.
 
-Important gaps in the audited vendor partition:
+Important gaps in the audited LineageOS 24 mainline vendor partition:
 - Its `etc/vintf/manifest.xml` contains only the manifest header, target level and sepolicy version; it declares no radio HAL.
-- The vendor init files inspected do not declare/start `rild`, `libreference-ril`, an Android Radio AIDL service, ModemManager, or mm-radio.
+- The mainline vendor init files inspected do not start `rild`, `libreference-ril`, an Android Radio AIDL service, ModemManager, or mm-radio.
 - The vendor artifact inventory did not contain `ModemManager`, `libqmi-glib`, `libqrtr-glib`, `android.hardware.mm-radio-service`, or their init/VINTF integration. These could still exist in system/system_ext; that partition must be checked before concluding they are absent from the complete ROM.
-- The extracted vendor partition alone did not contain the modem service binaries/RCs. The base mainline source tree supplies qcom-common init/sepolicy and `hardware/mainline/qcom` QRTR/RMTFS modules. The YSL radio integration suppresses the generic property-1 start action and starts only rmnet, QRTR configuration and RMTFS on the property-0 action; ModemManager is started later, after UIM selection.
+- The extracted LineageOS 24 mainline vendor partition alone did not contain the modem service binaries/RCs. The base mainline source tree supplies qcom-common init/sepolicy and `hardware/mainline/qcom` QRTR/RMTFS modules. The YSL radio integration suppresses the generic property-1 start action and starts only rmnet, QRTR configuration and RMTFS on the property-0 action; ModemManager is started later, after UIM selection.
 
 ## Kernel transport compatibility
 
@@ -59,9 +59,25 @@ GloDroid's integration example supplies the missing software stack as a set:
 
 This architecture matches the QRTR-oriented kernel transport much better than assuming that `libreference-ril.so` can use `/dev/qmi`. It is a port candidate, not yet proven on YSL: modem enumeration and QMI service discovery on the MSM8953 modem must be verified.
 
+## RR vendor payload cross-check: legacy QCRIL/QMUX
+
+A separate inspection of the RR vendor payload completed successfully in
+[workflow 51986495215](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51986495215).
+That image contains `qcrild`, `qcrild.rc`, `libqmi_client_qmux.so`,
+`libril-qc-hal-qmi.so`, and IMS daemons. Its `init.qcom.rc` creates
+`/dev/socket/qmux_radio`, and its YSL `init.xiaomi.rc` enables the
+qcrild services. It also contains a `vendor.qrtr-ns` service, but that does
+not make the active QCRIL/QMUX path a mainline QRTR-native radio stack.
+
+The same RR payload contains `libreference-ril.so` with `/dev/qmi` strings,
+but the active YSL init path inspected enables qcrild/QMUX. These are legacy
+vendor interfaces and neither is used by the Linux 7.1.3 mainline port. The
+full RR vendor findings are recorded in
+[`YSL_RR_VENDOR_RADIO_STACK.md`](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/blob/inspect-yls-ril-vendor/YSL_RR_VENDOR_RADIO_STACK.md).
+
 ## Legacy YSL QCRIL is a separate stack
 
-The older YSL vendor tree contains Qualcomm's proprietary QCRIL family:
+The RR/older YSL vendor stack contains Qualcomm's proprietary QCRIL family:
 - `libril-qc-qmi-1.so`, `librilqmiservices.so`
 - `libqmi.so`, `libqmi_cci.so`, `libqmi_client_qmux.so`, `libqmiservices.so`
 - Qualcomm Radio HAL libraries and IMS services/daemons
@@ -72,14 +88,14 @@ That is a legacy Qualcomm userspace built around QCRIL/QMUX-era integration. It 
 ## Current decision
 
 1. Do not copy the old QCRIL blobs into the Android 17 mainline vendor.
-2. Do not assume the shipped `libreference-ril.so` works: it expects `/dev/qmi`; the exact 7.1.3 source archive still needs a definitive search for a matching character-device provider.
-3. Continue with a system/system_ext audit to locate any existing ModemManager, libqmi/libqrtr and mm-radio components, and inspect the exact AIDL VINTF/init declarations.
-4. If absent, prepare a controlled build-time integration of the GloDroid-style libqrtr + libqmi + ModemManager + mm-radio stack, then validate MSM8953 QRTR service discovery and modem operation before producing a flashable package.
+2. Do not launch the legacy `libreference-ril.so` or qcrild/QMUX services as-is: the exact 7.1.3 source uses QMI over QRTR sockets and has no matching `/dev/qmi` character-device provider.
+3. The QRTR-native integration is now staged on branch `port-ysl-419-to-713-radio`: qcom-common RMTFS, QRTR-enabled libqmi/ModemManager, a separate `qmicli-ysl`, UIM selection, mm-radio AIDL HAL and q6voiced.
+4. Its static preflight passed, but the complete Android vendor image and daemons still need to be built; then validate MSM8953 QRTR service discovery and modem operation on device.
 5. Do not claim SIM, SMS, voice calls, IMS or mobile data work until each has been demonstrated on device.
 
 ## Status
 
-The radio port is not complete. The strongest current route is QRTR + libqmi + ModemManager + mm-radio. No ZIP has been built and nothing has been flashed.
+The radio port is not complete. The strongest current route is QRTR + libqmi + ModemManager + mm-radio. A separate LK2nd boot test/restore ZIP exists, but no complete radio image or radio ZIP has been built and nothing has been flashed to the handset.
 
 
 ## Exact-source follow-up automation
