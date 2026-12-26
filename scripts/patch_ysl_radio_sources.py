@@ -210,7 +210,7 @@ old_binding = """            let frontends = rhm.frontends.lock().map_err(|_| Er
             RadioNetworkShared::bind(&feb.radio_network_shared, &modem_proxy)?;
             RadioSimShared::bind(&feb.radio_sim_shared, &modem_proxy)?;
             RadioVoiceShared::bind(&feb.radio_voice_shared, &modem_proxy)?;
-            info!("Modem \\"{}\\" bound to slot \\"{}\\"", path, slot);
+            info!("Modem \"{}\" bound to slot \"{}\"", path, slot);
             Ok(())
 """
 new_binding = """            // Resolve the D-Bus proxy before reserving a frontend slot.
@@ -250,7 +250,7 @@ new_binding = """            // Resolve the D-Bus proxy before reserving a front
                 return Err(error);
             }
 
-            info!("Modem \\"{}\\" bound to slot \\"{}\\"", path, slot);
+            info!("Modem \"{}\" bound to slot \"{}\"", path, slot);
             Ok(())
 """
 if old_binding not in manager_data:
