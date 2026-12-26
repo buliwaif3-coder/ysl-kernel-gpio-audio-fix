@@ -1,99 +1,92 @@
 # YSL mainline radio stack
 
-This is the next stage after the YSL-aware LK2nd boot candidate. It targets the
-mainline Android 17 / Linux 7.1.3 stack; it does **not** reuse the old 4.19
-vendor RIL.
+This is the radio/telephony stage for Android 17 with Linux 7.1.3 on Redmi
+S2/YSL. It does **not** reuse the old 4.19 vendor RIL.
 
-## Findings verified from the source and vendor audit
+## MSM8953-specific modem path
 
-- The mainline vendor init already enables the modem path for
-  `ro.vendor.qcom.soc.enable_modem_services=1`. It runs `qrtr-cfg 1`, then
-  starts `vendor.pd-mapper`, creates
-  `/data/vendor/readonly/firmware/image` and `/data/vendor/readwrite`, then
-  starts `vendor.tqftpserv` and `vendor.rmtfs`.
-- The vendor image contains the `qrtr-cfg` tool and `rmtfs_mem.ko`, but the
-  `pd-mapper`, `tqftpserv`, and `rmtfs` userspace service providers are
-  absent. The init file therefore starts service names for which it has no
-  declarations/binaries.
-- The mainline kernel has QRTR and QMI helpers enabled. Its in-kernel
-  `CONFIG_QCOM_PD_MAPPER` implementation does **not** list MSM8953 in its
-  domain table (it has MSM8916, MSM8939, SDM630 and SDM636 entries). Do not
-  blindly enable it for YSL. The userspace `pd-mapper` is needed unless a
-  correct MSM8953 domain table is added.
-- The userspace `pd-mapper` scans remoteproc firmware paths for PD map JSON.
-  The YSL Android build deliberately supports plain `.jsn` maps only:
-  Android's platform module named `liblzma` is the 7-Zip SDK library, not the
-  XZ Utils API used by upstream `lzma_decomp.c`. Linking it would be an ABI
-  mistake. `.jsn.xz` support remains disabled until an XZ-compatible decoder
-  is added and built. The vendor init starts `pd-mapper` before creating the
-  firmware directories, so its service gets a `restart_period 5` retry.
-- The firmware-class base path for this image is
-  `/data/vendor/readonly/firmware`; the vendor init creates its `image`
-  child. Do not retain the Bengal3 example's `/vendor/firmware` path.
-- `libqmi` and `ModemManager` in the pinned AOSPExt recipes explicitly set
-  `-Dqrtr=false`. That makes them unsuitable for the MSM8953 QRTR transport.
-  The patch enables QRTR and links the existing Soong `libqrtr-glib` module.
-- Two QRTR libraries have different roles:
-  - `libqrtr`: low-level Qualcomm QRTR C library used by pd-mapper, rmtfs and
-    tqftpserv.
-  - `libqrtr-glib`: GLib QRTR transport used by libqmi and ModemManager.
-- The user's `android.hardware.mm-radio-service` is an AIDL radio HAL frontend
-  which talks to ModemManager over the system D-Bus. It is not itself a modem
-  transport; libqmi/ModemManager and the firmware services must work first.
+The mainline vendor image contains `qrtr-cfg`, `rmtfs_mem.ko`, and the
+normal module list requests `qrtr_smd`, `qrtr`, `qmi_helpers`, and the
+Q6 voice modules. MSM8953-specific postmarketOS support uses the smaller
+`qrtr + rmtfs + msm-modem-uim-selection + q6voiced` stack. It does not
+include `pd-mapper` or `tqftpserv` in the MSM8953 device package.
 
-## Pinned extra projects
+The generic GloDroid `init.mainline.qcom.rc` starts `pd-mapper`,
+`tqftpserv`, and `rmtfs` together when
+`ro.vendor.qcom.soc.enable_modem_services=1`. For YSL, the product fragment
+sets that property to `0`, then `ysl-modem-services.rc` configures QRTR,
+creates the firmware/RMTFS directories, and starts only `vendor.rmtfs`.
+This avoids starting generic services that are not part of the MSM8953
+reference package. This init override is source-audited, not device-tested.
 
-See `ysl-radio-manifest.xml`. It adds the missing QRTR C library, QRTR GLib
-library, modem firmware services, userspace pd-mapper, and the user's
-mainline mm-radio HAL fork. The base GloDroid manifest already supplies
-AOSPExt, D-Bus, GLib, libgudev, libqmi and ModemManager source trees.
+The RMTFS firmware-class root is `/data/vendor/readonly/firmware`, with the
+`image` child created before RMTFS starts. The RMTFS service is declared
+disabled and explicitly started by the YSL init fragment.
 
-## Patch/build sequence
+## QRTR and Android userspace
 
-1. Apply `scripts/patch_aospext_qrtr.py` to the pinned AOSPExt checkout. It
-   changes both libqmi and ModemManager from `-Dqrtr=false` to
-   `-Dqrtr=true`, and exports `qrtr-glib` through the AOSPExt dependency
-   generator.
-2. Apply `scripts/patch_ysl_radio_sources.py` to the pinned modem service
-   sources. It adds init service declarations/retry behavior and points the
-   firmware-class path at the YSL mainline data firmware tree.
-3. Include `ysl-radio-board.mk` from BoardConfig and
-   `ysl-radio-product.mk` from the YSL product/device makefile.
-4. Build the Android vendor image and validate SELinux labels/permissions,
-   EFS partition names, remoteproc firmware paths, and actual modem startup on
-   the phone.
+- `libqrtr`: low-level QRTR C library used by the RMTFS daemon.
+- `libqrtr-glib`: GLib QRTR transport used by libqmi and ModemManager.
+- The pinned AOSPExt `libqmi` and `ModemManager` recipes explicitly set
+  `-Dqrtr=false`; the patch enables QRTR and adds the
+  `libqrtr-glib` dependency.
+- The AIDL `android.hardware.mm-radio-service` frontend talks to
+  ModemManager over the system D-Bus. It is not itself the modem transport.
+- ModemManager is held until the QRTR UIM-selection one-shot finishes; the
+  AIDL radio HAL starts only after ModemManager reports running.
 
-## Not yet proven
+## SIM/UIM selection
 
-No radio package has been built into a complete Android image or tested on
-YSL. Calls, SMS, and mobile data are not claimed to work yet. SELinux policy,
-firmware path details, and the YSL EFS partition mapping still require
-device-level verification.
+The Android `msm-modem-uim-selection` helper probes `qrtr://0`, waits for
+the UIM service and a present SIM, then selects the first USIM application.
+It is deliberately non-fatal: if no SIM or UIM endpoint appears, it exits
+and allows ModemManager to start. This follows the MSM8953 postmarketOS
+approach but still needs testing against YSL modem firmware.
 
 ## Q6DSP voice-call audio
 
-The mainline YSL vendor image includes the `q6voice`, `q6voice-dai`, and
-`q6voice-common` kernel modules, and `modules.load.normal` requests all
-three. MSM8953's postmarketOS device package uses
-`q6voiced` with `q6voice_card=0` and `q6voice_device=4`; the daemon listens
-for ModemManager call-state signals and opens/closes the Q6 voice PCM streams.
-The Android integration now pins the MIT-licensed `alexander-pav/q6voiced`
-fork, builds it through AOSPExt/Meson against D-Bus and tinyalsa, and starts it
-only after the system D-Bus socket is ready. PCM card/device `0,4` is a
-source-backed starting value, not yet confirmed on the YSL phone.
-
-The MSM8953 postmarketOS package also uses `qrtr`, `rmtfs`,
-`msm-modem-uim-selection`, and `q6voiced`. A YSL Android UIM-selection
-helper is now included: it waits for QRTR/UIM, selects the first present USIM
-application, and exits non-fatally if no SIM is present. ModemManager is held
-until this one-shot helper finishes. Its behavior still needs testing against
-the YSL modem firmware.
+The mainline YSL vendor image includes `q6voice`, `q6voice-dai`, and
+`q6voice-common`; `modules.load.normal` requests all three. MSM8953's
+postmarketOS device package uses `q6voiced` with card 0/device 4. The daemon
+listens for ModemManager call-state signals and opens/closes the Q6 voice PCM
+streams. The Android integration pins the MIT-licensed
+`alexander-pav/q6voiced` fork, builds it through AOSPExt/Meson against D-Bus
+and tinyalsa, and starts it after the system D-Bus socket is ready. PCM
+card/device `0,4` is a source-backed starting value, not yet confirmed on
+the YSL phone.
 
 ## Legacy 4.19 vendor branch (diagnostic only)
 
-The separate `inspect-yls-ril-vendor` branch now correctly extracts the RR
-vendor payload as EROFS. Its file inventory shows the old Qualcomm stack:
-`qcrild`, `libqmi_cci`, `libril`, `libreference-ril`, legacy IMS daemons,
-and init rules for `/dev/socket/qmux_radio` and SMD control nodes. This branch
-is retained as a comparison/audit only. None of those legacy QCRIL services
-are part of the Linux 7.1.3 mainline integration path.
+The separate `inspect-yls-ril-vendor` branch extracts the RR vendor payload
+as EROFS. Its file inventory shows the old Qualcomm stack: `qcrild`,
+`libqmi_cci`, `libril`, `libreference-ril`, legacy IMS daemons, and init
+rules for `/dev/socket/qmux_radio` and SMD control nodes. This branch is
+retained as a comparison/audit only. None of those legacy QCRIL services are
+part of the Linux 7.1.3 mainline integration path.
+
+## Pinned source projects
+
+See `ysl-radio-manifest.xml`. It pins the QRTR C library, RMTFS, QRTR GLib
+transport, the mainline AIDL radio HAL, and q6voiced. The base GloDroid
+manifest supplies AOSPExt, D-Bus, GLib, libgudev, libqmi, and ModemManager.
+
+## Integration sequence
+
+1. Apply `scripts/patch_aospext_qrtr.py` to the pinned AOSPExt checkout. It
+   enables QRTR in libqmi/ModemManager and adds the q6voiced Meson recipe.
+2. Apply `scripts/patch_ysl_radio_sources.py` to RMTFS and mm-radio. It sets
+   the YSL firmware-class path, starts RMTFS only on the MSM8953 path, gates
+   ModemManager on UIM selection, and gates the AIDL HAL on ModemManager.
+3. Include `ysl-radio-board.mk` from BoardConfig and
+   `ysl-radio-product.mk` from the YSL product/device makefile.
+4. Build the Android vendor image; validate SELinux labels, EFS partition
+   names, QRTR endpoint discovery, UIM selection, ALSA card/device, and
+   actual calls/SMS/data on the phone.
+
+## Not yet proven
+
+This branch has static preflight coverage only. No complete Android vendor
+image or radio daemon has been built/tested on YSL. SIM detection, SMS, mobile
+data, incoming/outgoing calls, and call audio are not claimed to work yet.
+SELinux policy, the YSL EFS partition mapping, modem firmware paths, and
+voice PCM routing still require device-level verification.
