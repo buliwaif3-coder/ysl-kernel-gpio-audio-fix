@@ -10,7 +10,7 @@ def require(condition, message):
 
 manifest = ET.parse("radio/ysl-radio-manifest.xml").getroot()
 projects = manifest.findall("project")
-require(len(projects) == 7, "radio local manifest has seven pinned source projects")
+require(len(projects) == 5, "radio local manifest has five pinned source projects")
 for project in projects:
     require(bool(re.fullmatch(r"[0-9a-f]{40}", project.attrib.get("revision", ""))),
             f"{project.attrib.get('path')} is pinned to a full commit")
@@ -19,7 +19,7 @@ product = Path("radio/ysl-radio-product.mk").read_text()
 for package in (
     "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
     "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
-    "pd-mapper", "rmtfs", "tqftpserv",
+    "ysl-modem-services.rc", "rmtfs",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
 ):
@@ -36,9 +36,7 @@ for name, data in (("libqmi", aospext_qmi), ("ModemManager", aospext_mm)):
 modules = {
     "libqrtr": Path("external/linux-msm/qrtr/Android.bp"),
     "libqrtr-glib": Path("external/libqrtr-glib/Android.bp"),
-    "pd-mapper": Path("external/linux-msm/pd-mapper/Android.bp"),
     "rmtfs": Path("external/linux-msm/rmtfs/Android.bp"),
-    "tqftpserv": Path("external/linux-msm/tqftpserv/Android.bp"),
     "android.hardware.mm-radio-service": Path("hardware/mainline/mm-radio/Android.bp"),
     "modem_manager.rc": Path("hardware/mainline/mm-radio/Android.bp"),
 }
@@ -46,28 +44,22 @@ for name, path in modules.items():
     data = path.read_text()
     require(f'name: "{name}"' in data, f"Soong module {name} exists in {path}")
 
-pd_bp = Path("external/linux-msm/pd-mapper/Android.bp").read_text()
-require('init_rc: ["pd-mapper.rc"]' in pd_bp, "pd-mapper installs its init service")
-pd_c = Path("external/linux-msm/pd-mapper/pd-mapper.c").read_text()
-json_c = Path("external/linux-msm/pd-mapper/json.c").read_text()
-require('".jsn"' in pd_c and '".jsn.xz"' not in pd_c,
-        "pd-mapper only enumerates plain .jsn maps on YSL")
-require("lzma_decomp" not in json_c and "<lzma.h>" not in json_c and
-        '"lzma_decomp.c"' not in pd_bp and '"liblzma"' not in pd_bp,
-        "pd-mapper avoids incompatible Android 7-Zip liblzma ABI")
-pd_rc = Path("external/linux-msm/pd-mapper/pd-mapper.rc").read_text()
-require("service vendor.pd-mapper /vendor/bin/pd-mapper" in pd_rc and
-        "restart_period 5" in pd_rc, "pd-mapper service retries after early boot race")
-
 rmtfs_rc = Path("external/linux-msm/rmtfs/rmtfs.rc").read_text()
 require("/data/vendor/readonly/firmware" in rmtfs_rc,
         "rmtfs sets the mainline firmware-class root")
 require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
         "rmtfs service is declared and retry-enabled")
 
-tqftp_rc = Path("external/linux-msm/tqftpserv/tqftpserv.rc").read_text()
-require("service vendor.tqftpserv" in tqftp_rc and "restart_period 5" in tqftp_rc,
-        "tqftpserv service is declared and retry-enabled")
+ysl_modem_rc = Path("radio/modem-services/ysl-modem-services.rc").read_text()
+require("qrtr-cfg 1" in ysl_modem_rc and "start vendor.rmtfs" in ysl_modem_rc,
+        "YSL MSM8953 init configures QRTR and starts RMTFS")
+require("vendor.pd-mapper" not in ysl_modem_rc and
+        "vendor.tqftpserv" not in ysl_modem_rc,
+        "YSL init excludes unneeded generic pd-mapper/tqftpserv services")
+require("PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0" in product,
+        "generic GloDroid modem start trigger is disabled for MSM8953")
+require("pd-mapper" not in product and "tqftpserv" not in product,
+        "MSM8953 product does not package generic PDR/TFTP services")
 
 mm_root = Path("hardware/mainline/mm-radio")
 radio_rc = (mm_root / "android.hardware.radio.rc").read_text()
@@ -96,7 +88,7 @@ require("on property:init.svc.vendor.modem-uim-selection=stopped" in modem_rc an
 report = [
     "YSL mainline QRTR radio integration preflight",
     "STATUS=PATCHED_AND_STATICALLY_VERIFIED_NOT_BUILT_OR_DEVICE_TESTED",
-    "This check validates pinned sources, Soong module names, AOSPExt QRTR flags, and init ordering.",
+    "This check validates pinned sources, Soong module names, AOSPExt QRTR flags, MSM8953 RMTFS-only init, UIM and call-audio ordering.",
     "It does not build the complete Android vendor image or prove radio operation.",
 ]
 Path("YSL-radio-integration-preflight.txt").write_text("\n".join(report) + "\n")
