@@ -344,3 +344,23 @@ A previous temporary change that re-added separate QRTR/RMTFS manifest projects 
 ### Latest static CI result
 
 GitHub Actions run #`51990766276` completed with `success` on commit `89f8ff7f737987b421fce1ba2794e182766b4917`. This run used the corrected three-project manifest, the real `glodroid/vendor/aospext` checkout path, the qcom-common/qcom RMTFS and QRTR providers, and the expanded Lineage target audit. All checkout, patch-application, static audit, shell syntax, whitespace checks, and artifact-upload steps passed. This remains a static preflight and does not represent a successful Android compile or device RIL test.
+
+
+## rmnet init SELinux correction and CI revalidation (2026-12-26)
+
+A source-level comparison against the exact pinned
+`device/mainline/qcom-common` init action found that the YSL-specific
+`rmnet.ko` load must run in the `u:r:vendor_modprobe:s0` SELinux domain
+and pass `-d /vendor/lib/modules`. The earlier generated command used the
+root domain and omitted the module directory, so it was not equivalent to
+the upstream loader contract. Updated
+`scripts/patch_ysl_radio_sources.py` to emit the exact upstream-style
+command and strengthened `scripts/audit_ysl_radio_stack.py` to assert the
+full invocation. The QRTR configuration and read-only RMTFS start remain
+unchanged.
+
+The corrected patch and audit passed GitHub Actions run
+[51992089853](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992089853)
+(run #99, commit `9fe4d032f144b95d2bceb86c6a9df2a78a945510`). This is still
+static preflight only: no Soong/AOSPExt build, vendor image, or handset RIL
+test has run.
