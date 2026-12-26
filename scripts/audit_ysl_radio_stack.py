@@ -237,6 +237,12 @@ require("DBUS_TYPE_INT32, &old_state" in q6voiced_c and
         "DBUS_TYPE_INT32, &new_state" in q6voiced_c and
         "DBUS_TYPE_UINT32, &reason" in q6voiced_c,
         "q6voiced consumes all three ModemManager Call.StateChanged arguments (i,i,u)")
+require("if (!v->tx || !pcm_is_ready(v->tx) || pcm_prepare(v->tx))" in q6voiced_c and
+        "if (!v->rx || !pcm_is_ready(v->rx) || pcm_prepare(v->rx))" in q6voiced_c and
+        "goto fail;" in q6voiced_c and "q6voiced_close(v);" in q6voiced_c,
+        "q6voiced cleans up failed/partial PCM opens so later call events can retry")
+require("if (v->rx)" in q6voiced_c and "if (v->tx)" in q6voiced_c,
+        "q6voiced closes RX and TX handles independently")
 require('name: "q6voiced.rc"' in q6voiced_bp,
         "q6voiced init rc is installed in vendor/etc/init")
 require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
