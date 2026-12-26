@@ -188,6 +188,79 @@ if "HashMap" in manager_data or manager_data.count("BTreeMap") != 3:
     raise SystemExit("mm-radio frontend slots are not deterministically ordered")
 manager_rs.write_text(manager_data)
 
+# Make modem-to-slot binding transactional. Build the D-Bus proxy before
+# reserving a slot, then roll back all six AIDL frontends if any bind fails.
+old_binding = """            let frontends = rhm.frontends.lock().map_err(|_| Error::poisoned())?;
+            /* Search for free slot */
+            let slot = frontends.iter().find(|(_, feb)| feb.modem_path.borrow().is_none());
+
+            let (slot, feb) =
+                slot.ok_or(Error::new(format!("No free slot for modem: {path}").as_str()))?;
+
+            feb.modem_path.swap(&RefCell::new(Some(path.to_string())));
+
+            let modem_proxy = {
+                let builder = ModemProxy::builder(connection);
+                block_on(builder.path(path.to_string()).build())?
+            };
+
+            RadioDataShared::bind(&feb.radio_data_shared, &modem_proxy)?;
+            RadioMessagingShared::bind(&feb.radio_messaging_shared, &modem_proxy)?;
+            RadioModemShared::bind(&feb.radio_modem_shared, &modem_proxy)?;
+            RadioNetworkShared::bind(&feb.radio_network_shared, &modem_proxy)?;
+            RadioSimShared::bind(&feb.radio_sim_shared, &modem_proxy)?;
+            RadioVoiceShared::bind(&feb.radio_voice_shared, &modem_proxy)?;
+            info!("Modem \\"{}\\" bound to slot \\"{}\\"", path, slot);
+            Ok(())
+"""
+new_binding = """            // Resolve the D-Bus proxy before reserving a frontend slot.
+            // A transient proxy-build failure must not strand slot1 as occupied.
+            let modem_proxy = {
+                let builder = ModemProxy::builder(connection);
+                block_on(builder.path(path.to_string()).build())?
+            };
+
+            let frontends = rhm.frontends.lock().map_err(|_| Error::poisoned())?;
+            /* Search for free slot */
+            let slot = frontends.iter().find(|(_, feb)| feb.modem_path.borrow().is_none());
+
+            let (slot, feb) =
+                slot.ok_or(Error::new(format!("No free slot for modem: {path}").as_str()))?;
+
+            feb.modem_path.swap(&RefCell::new(Some(path.to_string())));
+
+            let bind_result: Result<(), Error> = (|| {
+                RadioDataShared::bind(&feb.radio_data_shared, &modem_proxy)?;
+                RadioMessagingShared::bind(&feb.radio_messaging_shared, &modem_proxy)?;
+                RadioModemShared::bind(&feb.radio_modem_shared, &modem_proxy)?;
+                RadioNetworkShared::bind(&feb.radio_network_shared, &modem_proxy)?;
+                RadioSimShared::bind(&feb.radio_sim_shared, &modem_proxy)?;
+                RadioVoiceShared::bind(&feb.radio_voice_shared, &modem_proxy)?;
+                Ok(())
+            })();
+
+            if let Err(error) = bind_result {
+                let _ = RadioDataShared::unbind(&feb.radio_data_shared);
+                let _ = RadioMessagingShared::unbind(&feb.radio_messaging_shared);
+                let _ = RadioModemShared::unbind(&feb.radio_modem_shared);
+                let _ = RadioNetworkShared::unbind(&feb.radio_network_shared);
+                let _ = RadioSimShared::unbind(&feb.radio_sim_shared);
+                let _ = RadioVoiceShared::unbind(&feb.radio_voice_shared);
+                feb.modem_path.swap(&RefCell::new(None));
+                return Err(error);
+            }
+
+            info!("Modem \\"{}\\" bound to slot \\"{}\\"", path, slot);
+            Ok(())
+"""
+if old_binding not in manager_data:
+    if new_binding not in manager_data:
+        raise SystemExit("Expected original or already-patched mm-radio binding block exactly")
+else:
+    manager_data = manager_data.replace(old_binding, new_binding, 1)
+manager_rs.write_text(manager_data)
+
+
 # This target exposes one physical modem through slot1. Upstream main.rs
 # registers slot1 and slot2 by default, but slot2 is absent from this target's
 # VINTF and init interface declarations. Register only the declared instance.
