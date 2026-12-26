@@ -22,9 +22,10 @@ services that are not part of the MSM8953 reference package and guarantees
 RMTFS is ready before the modem remoteproc. This init override is
 source-audited, not device-tested.
 
-The RMTFS firmware-class root is `/data/vendor/readonly/firmware`, with the
-`image` child created before RMTFS starts. The RMTFS service is declared
-disabled and explicitly started by the patched MSM8953 device init. It keeps
+The modem partition is mounted read-only at `/vendor/firmware_mnt` by
+`fstab.mi8953_a`; the RMTFS firmware-class path is set to that exact mount.
+The RMTFS service is declared disabled and explicitly started by the patched
+MSM8953 device init, after module loading and before remoteproc. It keeps
 the upstream `-r` read-only EFS mode for the first flight: modem writes to
 `modemst1/modemst2/fsg/fsc` are not persisted. Do not remove `-r` until a
 verified EFS backup exists and a separate write-enabled test is approved.
