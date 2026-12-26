@@ -73,7 +73,8 @@ device-level verification.
 ## Q6DSP voice-call audio
 
 The mainline YSL vendor image includes the `q6voice`, `q6voice-dai`, and
-`q6voice-common` kernel modules. MSM8953's postmarketOS device package uses
+`q6voice-common` kernel modules, and `modules.load.normal` requests all
+three. MSM8953's postmarketOS device package uses
 `q6voiced` with `q6voice_card=0` and `q6voice_device=4`; the daemon listens
 for ModemManager call-state signals and opens/closes the Q6 voice PCM streams.
 The Android integration now pins the MIT-licensed `alexander-pav/q6voiced`
