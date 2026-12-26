@@ -10,7 +10,7 @@ def require(condition, message):
 
 manifest = ET.parse("radio/ysl-radio-manifest.xml").getroot()
 projects = manifest.findall("project")
-require(len(projects) == 6, "radio local manifest has six pinned source projects")
+require(len(projects) == 5, "radio local manifest has five pinned source projects")
 for project in projects:
     require(bool(re.fullmatch(r"[0-9a-f]{40}", project.attrib.get("revision", ""))),
             f"{project.attrib.get('path')} is pinned to a full commit")
