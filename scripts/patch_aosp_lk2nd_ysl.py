@@ -23,7 +23,7 @@ rules = rules.replace(
 )
 rules = rules.replace(
     qcdtbs_marker,
-    qcdtbs_marker + "\n\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb \\",
+    qcdtbs_marker + "\n\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb\n",
     1,
 )
 
