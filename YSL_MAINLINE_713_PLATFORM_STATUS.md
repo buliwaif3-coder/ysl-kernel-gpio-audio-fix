@@ -174,3 +174,33 @@ GitHub Actions run [51983937083](https://github.com/buliwaif3-coder/ysl-kernel-g
 - The restore ZIP writes that saved 64 MiB backup back to `boot` and verifies readback. Neither ZIP writes `recovery`, `system`, `vendor`, `modem`, or EFS partitions.
 
 Both ZIPs passed shell syntax checks and archive inspection. They are **not device-tested**. The boot ZIP addresses only LK2nd YSL board detection; the missing `pd-mapper`, `tqftpserv`, and `rmtfs` userspace services remain a separate radio/telephony task.
+
+
+## Mainline modem/call-audio integration update (2026-12-26)
+
+- The mainline YSL vendor image's `modules.load.normal` includes `qrtr`,
+  `qrtr_smd`, `qmi_helpers`, `rmtfs_mem`, `q6voice`,
+  `q6voice_dai`, and `q6voice_common`. These are the expected kernel
+  building blocks for the MSM8953 QRTR/Q6 voice path.
+- The RR/4.19 vendor audit branch is diagnostic only. It extracted the RR
+  EROFS payload and found legacy `qcrild`, `libqmi_cci`, `libril`,
+  `libreference-ril`, IMS daemons, QMUX socket setup, and SMD device-node
+  permissions. That is a different downstream QCRIL stack and is not reused
+  by the mainline integration.
+- Added pinned MIT-licensed `alexander-pav/q6voiced` to the mainline radio
+  manifest. AOSPExt now builds it against D-Bus and tinyalsa; the vendor init
+  service waits for `vendor.dbus-daemon` before starting. The initial PCM
+  selection is card 0/device 4, matching the MSM8953 postmarketOS device
+  package. This value still needs verification on YSL.
+- MSM8953 postmarketOS support also identifies `msm-modem-uim-selection`
+  as a dependency alongside QRTR, RMTFS, and q6voiced. SIM/UIM selection is
+  the next missing service to port before testing ModemManager.
+- `pd-mapper` now reads plain `.jsn` service-registry maps only. The
+  Android platform module named `liblzma` is the 7-Zip SDK API, not the XZ
+  Utils API required by upstream `lzma_decomp.c`; using it would be a
+  link/API error. Compressed `.jsn.xz` maps remain unsupported until a
+  compatible XZ decoder is added.
+
+The radio branch has static preflight coverage only. No full Android image,
+radio daemon, SIM, SMS, data session, or voice call has been built/tested on
+the handset yet.
