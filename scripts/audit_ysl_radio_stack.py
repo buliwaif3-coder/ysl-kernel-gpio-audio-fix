@@ -18,6 +18,7 @@ for project in projects:
 product = Path("radio/ysl-radio-product.mk").read_text()
 for package in (
     "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
+    "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
     "pd-mapper", "rmtfs", "tqftpserv",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
@@ -76,7 +77,23 @@ require("on property:init.svc.vendor.modemmanager=running" in radio_rc,
 require("restart_period 5" in modem_rc,
         "ModemManager retries if it exits during modem bring-up")
 
-report = [
+
+uim_root = Path("radio/uim")
+uim_bp = (uim_root / "Android.bp").read_text()
+uim_rc = (uim_root / "msm-modem-uim-selection.rc").read_text()
+uim_sh = (uim_root / "msm-modem-uim-selection.sh").read_text()
+require('name: "msm-modem-uim-selection"' in uim_bp and
+        'name: "msm-modem-uim-selection.rc"' in uim_bp,
+        "UIM selection binary and init rc are packaged for vendor")
+require("qrtr://0" in uim_sh and "--uim-get-card-status" in uim_sh and
+        "--uim-change-provisioning-session" in uim_sh,
+        "UIM helper probes the QRTR modem and selects the USIM application")
+require("init.svc.vendor.rmtfs=running" in uim_rc,
+        "UIM selection starts after RMTFS is available")
+require("on property:init.svc.vendor.modem-uim-selection=stopped" in modem_rc and
+        "    disabled" in modem_rc[modem_rc.find("service vendor.modemmanager "):],
+        "ModemManager waits until the UIM selection helper completes")
+\nreport = [
     "YSL mainline QRTR radio integration preflight",
     "STATUS=PATCHED_AND_STATICALLY_VERIFIED_NOT_BUILT_OR_DEVICE_TESTED",
     "This check validates pinned sources, Soong module names, AOSPExt QRTR flags, and init ordering.",
