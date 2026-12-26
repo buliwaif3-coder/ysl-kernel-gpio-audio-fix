@@ -470,3 +470,26 @@ radio audit and artifact upload.
 This corrects the D-Bus contract in the q6voiced source; it does not verify
 the YSL PCM device number, call audio routing, or real modem calls on-device.
 The complete Android vendor build and handset RIL test remain outstanding.
+
+
+
+## YSL Q6DSP voice PCM mapping audit (2026-12-26)
+
+The q6voiced init command uses `hw:0,4`. This is no longer accepted as
+an assumption copied from another MSM8953 device: the static audit now reads
+the pinned MSM8953 sound-card DTS and verifies that MultiMedia1 through
+MultiMedia4 precede VoiceMMode1, that VoiceMMode1 is connected to
+`q6voicedai`, and that the YSL sound-card node is enabled. This supports
+PCM device index 4 from the source DTS ordering.
+
+GitHub Actions run #118
+[51993910549](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51993910549)
+passed on commit `27810c5a53bd34c1f5c9ed0f8c8b9eebcd9b8f04`.
+The latest static audit therefore covers the q6voiced AOSPExt recipe,
+ModemManager D-Bus signal signature, YSL D-Bus socket configuration, and
+the source-DTS VoiceMMode1 PCM mapping.
+
+**Limit:** DTS ordering is source-level evidence, not runtime ALSA
+enumeration. The real device must still confirm card 0/device 4 and actual
+Q6DSP call audio. No full Android build, vendor image, RIL registration,
+or handset call test has been completed.
