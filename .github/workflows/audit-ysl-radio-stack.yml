@@ -26,7 +26,7 @@ jobs:
         with:
           repository: GloDroid/aospext
           ref: 44a971c1f4c0a1100ec7a7fdfc4159387675f01e
-          path: external-aospext
+          path: glodroid/vendor/aospext
 
       - uses: actions/checkout@v4
         with:
@@ -76,11 +76,11 @@ jobs:
           set -euo pipefail
           python3 scripts/audit_ysl_radio_stack.py
           sh -n radio/uim/msm-modem-uim-selection.sh
-          for d in external-aospext external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline; do
+          for d in glodroid/vendor/aospext external/libqrtr-glib external/q6voiced hardware/mainline/mm-radio hardware/mainline/qcom device/mainline/qcom-common device/xiaomi/mi89xx-mainline; do
             git -C "$d" diff --check
           done
           {
-            echo "AOSPExt=$(git -C external-aospext rev-parse HEAD)"
+            echo "AOSPExt=$(git -C glodroid/vendor/aospext rev-parse HEAD)"
             echo "libqrtr-glib=$(git -C external/libqrtr-glib rev-parse HEAD)"
             echo "q6voiced=$(git -C external/q6voiced rev-parse HEAD)"
             echo "qcom-common-device=$(git -C device/mainline/qcom-common rev-parse HEAD)"
