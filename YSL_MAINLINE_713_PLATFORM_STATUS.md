@@ -246,3 +246,19 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
 The radio branch has static preflight coverage only. No full Android image,
 radio daemon, SIM, SMS, data session, or voice call has been built/tested on
 the handset yet.
+
+## Radio integration wiring update (2026-12-26)
+
+The radio preflight is now wired into the actual pinned `mi8953_a` device tree instead of remaining as loose helper fragments:
+
+- `scripts/patch_ysl_radio_sources.py` installs `ysl-radio-board.mk` and `ysl-radio-product.mk` under `mi8953_a`, and includes them from `BoardConfig.mk` and `device.mk`.
+- The UIM selector and q6voiced Android.bp/init package files are copied under `mi8953_a/radio/`, where the device tree's existing Soong namespace can discover them.
+- Fixed a shell bug in the UIM helper: slot/AID extraction now expands `slot_aid` instead of preserving literal escaped parameter expressions.
+- The static audit now verifies the product wiring, installed Android.bp/init inputs, and UIM shell expansion.
+
+GitHub Actions run [51989274665](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51989274665) completed successfully. It remains a **static preflight only**: no Soong/Android image build, no modem service runtime, and no YSL handset test has been performed.
+
+### Next gate
+
+Run a real Android 17 build using the pinned mainline manifest and YSL `mi8953_a` product. Resolve compile/package/SELinux errors before any flashable ZIP is considered. Separately verify the YSL `/dev/block/by-name` EFS nodes and modem QRTR discovery on-device; keep RMTFS in read-only EFS mode for the first runtime test.
+
