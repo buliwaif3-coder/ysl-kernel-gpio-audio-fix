@@ -176,6 +176,17 @@ require("on property:init.svc.vendor.modemmanager=running" in radio_rc,
 require("restart_period 5" in modem_rc,
         "ModemManager retries if it exits during modem bring-up")
 
+manager_rs = (mm_root / "src/radio_hal_manager.rs").read_text()
+require("collections::BTreeMap" in manager_rs and
+        "Mutex<BTreeMap<String /*slot*/, FrontendBinding>>" in manager_rs and
+        "frontends: Mutex::new(BTreeMap::new())" in manager_rs and
+        "HashMap" not in manager_rs,
+        "mm-radio binds the first modem deterministically to slot1 before any later slot")
+require('IRadioSim/slot1' in radio_rc and
+        'IRadioVoice/slot1' in radio_rc and
+        'IRadioSim/slot1' in (mm_root / "android.hardware.radio.xml").read_text(),
+        "YSL's first modem slot is consistently declared in init and VINTF")
+
 
 uim_root = Path("radio/uim")
 uim_bp = (uim_root / "Android.bp").read_text()
