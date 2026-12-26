@@ -26,8 +26,8 @@ PRODUCT_PACKAGES += \
     mmcli \
     libmm-glib
 
-# Suppress the generic qcom-common modem start action. YSL starts RMTFS
-# itself after modules load and before start_all_remoteproc.
+# Suppress the generic qcom-common modem start action. YSL loads rmnet,
+# configures QRTR and starts RMTFS after the common remoteproc sequence.
 PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.qcom.soc.enable_modem_services=0 \
     vendor.qcom.soc.enable_modem_services=0
