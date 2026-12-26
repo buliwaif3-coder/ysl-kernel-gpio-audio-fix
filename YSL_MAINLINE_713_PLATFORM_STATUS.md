@@ -130,11 +130,15 @@ No complete Android vendor image or radio daemon has been built or tested.
 
 ## Work order
 
-1. **Verify the YSL modem remoteproc DTB.** The upstream MSM8953 SoC DTSI
-   defaults MPSS to disabled, and the inspected Xiaomi board DTS files do not
-   enable it. The mainline kernel repository has no YSL-specific DTS. The
-   exact YSL DTB used by LK2nd must be inspected and MPSS enabled only after
-   its reserved-memory, power-domain, and firmware references are verified.
+1. **MPSS DTB check: structurally passed.** The exact inner DTB bundle in the
+   boot candidate contains model `Xiaomi Redmi S2/Y2`, compatible
+   `xiaomi,ysl` / `qcom,msm8953`, and
+   `/soc@0/remoteproc@4080000` compatible `qcom,msm8953-mss-pil` with
+   `status = okay`. It also contains MPSS/MBA reserved memory and
+   `qcom,rmtfs-mem` with client-id 1. The upstream DTSI defaults MPSS off,
+   but the actual candidate YSL DTB already enables it. A new CI audit script
+   now checks both boot and recovery candidates; runtime MPSS startup remains
+   untested.
 2. **Build the radio userspace** from the pinned manifest and run the static
    integration preflight. No source-level success substitutes for a complete
    Android vendor image build.
@@ -157,8 +161,9 @@ No complete Android vendor image or radio daemon has been built or tested.
   untouched.
 - The separate LK2nd YSL boot/recovery test ZIP exists but is not
   device-tested; it does not contain the radio userspace stack.
-- The release boot image is not approved for flashing until the exact YSL DTB
-  handoff and MPSS remoteproc state are verified.
+- The exact YSL DTB handoff and MPSS state are structurally verified in the
+  candidate, but the boot/recovery pair and modem startup remain untested on
+  the handset.
 
 Primary supporting audit: `radio/README.md`.
 
@@ -262,3 +267,23 @@ GitHub Actions run [51989274665](https://github.com/buliwaif3-coder/ysl-kernel-g
 
 Run a real Android 17 build using the pinned mainline manifest and YSL `mi8953_a` product. Resolve compile/package/SELinux errors before any flashable ZIP is considered. Separately verify the YSL `/dev/block/by-name` EFS nodes and modem QRTR discovery on-device; keep RMTFS in read-only EFS mode for the first runtime test.
 
+
+
+## Exact YSL DTB MPSS inspection (2026-12-26)
+
+The inner boot v2 image contains a nine-entry FDT bundle. The YSL entry is
+index 6 and reports:
+
+- `model = "Xiaomi Redmi S2/Y2"`
+- `compatible = "xiaomi,ysl", "qcom,msm8953"`
+- `/soc@0/remoteproc@4080000` compatible `qcom,msm8953-mss-pil`,
+  `status = "okay"`
+- Reserved memory `mpss@86c00000`, `mba@92000000`, and
+  `rmtfs@f2d00000` with `qcom,client-id = 1`
+
+This confirms that the exact boot candidate DTB already enables the modem
+remoteproc and provides its MPSS/MBA/RMTFS memory reservations. It removes
+the need to invent a new YSL modem DTS. The new
+`scripts/audit_ysl_mpss_dtb.py` checks the same properties in both boot and
+recovery candidates in CI. This is structural evidence only; it does not prove
+that firmware loads or the modem registers on the network.
