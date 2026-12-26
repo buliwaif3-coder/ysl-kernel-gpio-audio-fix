@@ -92,6 +92,14 @@ jobs:
                 strings -a "$f" 2>/dev/null | grep -Ei 'org\.freedesktop\.ModemManager1|android\.hardware\.radio\.(config|data|messaging|modem|network|sim|voice)|/dev/qmi|QRTR|libqmi-glib|libqrtr-glib' | head -80 || true
               }
             done || true
+            echo "=== Qualcomm modem helper providers in system/system_ext/product ==="
+            find system_extract -type f | grep -Ei '/(pd-mapper|tqftpserv|rmtfs|qrtr-cfg|ModemManager|qmicli|qmi-proxy|libqmi|libqrtr)' | sort | head -300 || true
+            echo "=== Init declarations for modem firmware helper services ==="
+            grep -RInaE 'service .*pd-mapper|service .*tqftpserv|service .*rmtfs|service .*ModemManager|pd-mapper|tqftpserv|rmtfs' system_extract --include='*.rc' --include='*.xml' 2>/dev/null | head -300 || true
+            echo "=== System-side APEX inventory ==="
+            find system_extract -type f -path '*/apex/*.apex' -printf '%P\\n' 2>/dev/null | sort || true
+            echo "=== System init files ==="
+            find system_extract -type f -name '*.rc' -print | sort | head -300 || true
           } | tee audit/lineage-system-hal-vintf-audit.txt
       - name: Upload compact system HAL and VINTF audit
         uses: actions/upload-artifact@v4
