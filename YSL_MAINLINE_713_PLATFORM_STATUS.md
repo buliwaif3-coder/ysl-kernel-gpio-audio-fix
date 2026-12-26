@@ -303,3 +303,10 @@ The radio branch has now been corrected:
 The exact replacement anchors were checked against the current upstream `GloDroid/aospext` `meson_libqmi.mk`, `meson_modemmanager.mk`, and `Android.mk`; each expected source line matched exactly once. The correction commits are `6d0afa4`, `3eb6355`, and `243043f`.
 
 **Verification status:** source-anchor compatibility has been checked, but the updated GitHub Actions preflight has not yet been observed running on these commits. No AOSPExt/Soong build or device test has occurred. Do not proceed to flashing on the basis of this correction alone.
+
+
+## Pinned AOSPExt source correction (2026-12-26, follow-up)
+
+The first attempt to correct the AOSPExt build contract used the current upstream makefile layout, but CI run #67 showed that the workflow checks out the older pinned AOSPExt commit `44a971c1f4c0a1100ec7a7fdfc4159387675f01e`. Inspection of that exact commit confirmed it still uses `MESON_GEN_PKGCONFIGS` and `meson_cross.mk`; it does not contain the newer `AOSPEXT_GEN_PKGCONFIGS` / `aospext_cross_compile.mk` contract. The patcher and audit have therefore been realigned to the actual pinned revision, including its exact GLib/libqmi pkg-config versions. The latest patcher commit is `bf0fb9a33d740eefeab0f6c0caa046e01e7df826`; its CI run #70 is pending at the time of this update.
+
+This correction supersedes the previous section's claim that the newer upstream makefile contract applied to the pinned checkout. The previous static CI pass was not a valid check of the AOSPExt patch application. Run #70 must complete before treating the static preflight as green.
