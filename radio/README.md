@@ -5,6 +5,15 @@ S2/YSL. It does **not** reuse the old 4.19 vendor RIL.
 
 ## MSM8953-specific modem path
 
+The exact YSL DTB inside the current boot candidate has already been
+inspected: model `Xiaomi Redmi S2/Y2`, compatible `xiaomi,ysl` /
+`qcom,msm8953`, and MPSS remoteproc
+`qcom,msm8953-mss-pil` at `/soc@0/remoteproc@4080000` is
+`status = okay`. The DTB also has MPSS/MBA reserved memory and the RMTFS
+memory region with client-id 1. CI now audits these exact properties in both
+boot and recovery candidates. This confirms DTB configuration, not runtime
+modem firmware startup.
+
 The mainline vendor image contains `qrtr-cfg`, `rmtfs_mem.ko`, and the
 normal module list requests `qrtr_smd`, `qrtr`, `qmi_helpers`, and the
 Q6 voice modules. MSM8953-specific postmarketOS support uses the smaller
