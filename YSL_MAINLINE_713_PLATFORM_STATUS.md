@@ -84,27 +84,29 @@ However, MSM8953-specific postmarketOS support uses the smaller
 `qrtr + rmtfs + msm-modem-uim-selection + q6voiced` stack and does not
 package `pd-mapper` or `tqftpserv`.
 
-The YSL product fragment sets
-`ro.vendor.qcom.soc.enable_modem_services=0` to suppress the generic
-GloDroid startup. The source patch then modifies the shared
-`device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc`: after the
-kernel modules are loaded, it runs `qrtr-cfg 1`, starts RMTFS, and only then
-triggers `start_all_remoteproc`. This ordering is required so the modem does
-not start before its EFS service is available.
+The YSL product fragment sets both
+`ro.vendor.qcom.soc.enable_modem_services=0` and
+`vendor.qcom.soc.enable_modem_services=0` to suppress the generic
+GloDroid/qcom-common modem startup. The native qcom-common init sequence runs
+`start_all_remoteproc` first and then triggers `start_modem_services`.
+A YSL-only action on that event loads `rmnet.ko`, runs `qrtr-cfg 1`, and
+starts RMTFS only. This preserves the upstream ordering and avoids launching
+generic PDR/TFTP services or ModemManager before SIM selection.
 
-The RMTFS init definition is patched to set the firmware-class path to
-`/vendor/firmware_mnt`, matching `fstab.mi8953_a`. Its command remains
-`rmtfs -r -P -o /dev/block/by-name -v`: `-r` keeps EFS read-only for the
-first test, while `-P -o` maps `modemst1`, `modemst2`, `fsg`, and `fsc`
-by partition name. No EFS writes are permitted in this first-flight package.
-The actual YSL by-name nodes and SELinux access still need device validation.
+The qcom-common RMTFS init definition is patched to set the firmware-class
+path to `/vendor/firmware_mnt`, matching `fstab.mi8953_a`. Its command is
+`rmtfs -o /dev/block/by-name -P -r -s`: `-s` synchronizes with the modem
+remoteproc, while `-r` keeps EFS read-only for the first test. The EFS
+partitions are resolved by name; no EFS writes are permitted in this
+first-flight package. The actual YSL by-name nodes and runtime SELinux access
+still need device validation.
 
 The exact kernel config has `CONFIG_QCOM_PD_MAPPER` unset while the PDR
-helper modules are enabled. The MSM8953 reference package does not include a
-userspace `pd-mapper`; therefore this port deliberately omits it and
-`tqftpserv` unless YSL modem logs demonstrate that the firmware requests
-those services. If it does, the PDR requirement must be revisited rather than
-blindly enabling generic daemons.
+helper modules are enabled. The MSM8953 reference package does not rely on a
+userspace `pd-mapper`. The base qcom-common build may still contain generic
+PDR/TFTP binaries, but the YSL property override prevents their generic
+startup. Revisit this only if YSL modem logs demonstrate that the firmware
+requests those services.
 
 ### Candidate Android radio stack
 
@@ -240,13 +242,14 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
   selector that probes `qrtr://0`, selects the first present USIM application,
   and gates ModemManager startup until the selector exits. It is source-audited
   but not yet tested against YSL modem firmware.
-- The MSM8953-specific product override sets
-  `ro.vendor.qcom.soc.enable_modem_services=0` to suppress the generic
-  GloDroid startup of `pd-mapper` and `tqftpserv`. The native
-  `mi8953_a/init/init.mi8953_a.rc` patch configures QRTR and starts RMTFS
-  before `start_all_remoteproc`. RMTFS uses the mounted
-  `/vendor/firmware_mnt` path and read-only EFS mode (`-r`) for the first
-  flight. This is source-audited and still needs device validation.
+- The MSM8953-specific product override sets both
+  `ro.vendor.qcom.soc.enable_modem_services=0` and
+  `vendor.qcom.soc.enable_modem_services=0`. A YSL-only
+  `start_modem_services` action loads `rmnet.ko`, configures QRTR, and
+  starts the qcom-common RMTFS daemon after the common remoteproc sequence.
+  RMTFS uses `/vendor/firmware_mnt`, `-s` remoteproc synchronization, and
+  `-r` read-only EFS for the first flight. This is source-audited and still
+  needs device validation.
 
 The radio branch has static preflight coverage only. No full Android image,
 radio daemon, SIM, SMS, data session, or voice call has been built/tested on
