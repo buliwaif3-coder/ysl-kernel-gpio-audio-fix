@@ -10,7 +10,7 @@ if "msm8953-xiaomi-ysl.dtb" in rules:
     raise SystemExit("YSL DTB is already listed in rules.mk; refusing duplicate insertion")
 
 adtbs_marker = "\t$(LOCAL_DIR)/msm8953-xiaomi-vince.dtb \\\n"
-qcdtbs_marker = "\t$(LOCAL_DIR)/sdm450-samsung-r04.dtb \\\n"
+qcdtbs_marker = "\t$(LOCAL_DIR)/sdm450-samsung-r04.dtb \\"
 if rules.count(adtbs_marker) != 1:
     raise SystemExit("Could not uniquely locate ADTBS insertion point")
 if rules.count(qcdtbs_marker) != 1:
@@ -23,7 +23,7 @@ rules = rules.replace(
 )
 rules = rules.replace(
     qcdtbs_marker,
-    qcdtbs_marker + "\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb \\\n",
+    qcdtbs_marker + "\n\t$(LOCAL_DIR)/msm8953-xiaomi-ysl.dtb \\",
     1,
 )
 
