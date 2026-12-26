@@ -381,6 +381,13 @@ collision with the base qcom-common `qmicli.vendor` module. ModemManager is
 started only after UIM selection exits; the AIDL radio HAL waits for
 ModemManager to reach running state.
 
+The YSL device init also publishes `modemst1`, `modemst2`, `fsc`, and
+`fsg` under `/dev/block/bootdevice/by-name` from the MSM8953 SDHCI
+by-name tree during `post-fs`, before the normal remoteproc trigger.
+qcom-common aliases that directory to `/dev/block/by-name`, which RMTFS
+uses. This mapping is based on Xiaomi's MSM8953 init reference; the actual
+block nodes still need verification on the handset.
+
 
 ## UIM selector aligned with MSM8953 reference (2026-12-26)
 
