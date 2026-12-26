@@ -73,16 +73,20 @@ part of the Linux 7.1.3 mainline integration path.
 ## Pinned source projects
 
 See `ysl-radio-manifest.xml`. It pins the QRTR C library, RMTFS, QRTR GLib
-transport, the mainline AIDL radio HAL, and q6voiced. The base GloDroid
-manifest supplies AOSPExt, D-Bus, GLib, libgudev, libqmi, and ModemManager.
+transport, the mainline AIDL radio HAL, and q6voiced. The base mainline
+manifest already supplies `device/xiaomi/mi89xx-mainline`; the patch script
+updates its `mi8953_a/init/init.mi8953_a.rc` in place, avoiding a duplicate
+repo project. The base GloDroid/AOSPExt source set supplies D-Bus, GLib,
+libgudev, libqmi, and ModemManager.
 
 ## Integration sequence
 
 1. Apply `scripts/patch_aospext_qrtr.py` to the pinned AOSPExt checkout. It
    enables QRTR in libqmi/ModemManager and adds the q6voiced Meson recipe.
-2. Apply `scripts/patch_ysl_radio_sources.py` to RMTFS and mm-radio. It sets
-   the YSL firmware-class path, starts RMTFS only on the MSM8953 path, gates
-   ModemManager on UIM selection, and gates the AIDL HAL on ModemManager.
+2. Apply `scripts/patch_ysl_radio_sources.py` to RMTFS, the shared
+   `mi89xx-mainline` device tree, and mm-radio. It sets the YSL
+   firmware-class path, starts RMTFS before the MSM8953 remoteproc trigger,
+   gates ModemManager on UIM selection, and gates the AIDL HAL on ModemManager.
 3. Include `ysl-radio-board.mk` from BoardConfig and
    `ysl-radio-product.mk` from the YSL product/device makefile.
 4. Build the Android vendor image; validate SELinux labels, EFS partition
