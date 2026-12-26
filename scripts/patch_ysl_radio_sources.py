@@ -62,17 +62,35 @@ write_once(
     '    name: "pd-mapper",\n    init_rc: ["pd-mapper.rc"],\n',
     "pd-mapper init_rc property",
 )
+json_c = pd_root / "json.c"
 write_once(
-    pd_bp,
-    '\t"servreg_loc.c",\n',
-    '\t"servreg_loc.c",\n\t"lzma_decomp.c",\n',
-    "pd-mapper LZMA source",
+    json_c,
+    '#include <lzma.h>\n',
+    '',
+    "remove incompatible platform liblzma header",
 )
 write_once(
-    pd_bp,
-    '    shared_libs: ["libqrtr"],\n',
-    '    shared_libs: ["libqrtr", "liblzma"],\n',
-    "pd-mapper LZMA shared library",
+    json_c,
+    'extern int lzma_decomp(const char *file);\n\n',
+    '',
+    "remove XZ-only decompressor declaration",
+)
+write_once(
+    json_c,
+    '''\tif ((strlen(file) > 3) && !strcmp(&file[strlen(file)-3], ".xz"))
+\t        fd = lzma_decomp(file);
+\telse
+\t        fd = open(file, O_RDONLY);
+''',
+    '\tfd = open(file, O_RDONLY);\n',
+    "read plain JSON maps without incompatible XZ decoder",
+)
+pd_c = pd_root / "pd-mapper.c"
+write_once(
+    pd_c,
+    '  ".jsn.xz",\n',
+    '',
+    "disable unsupported compressed PD map extension",
 )
 pd_rc = pd_root / "pd-mapper.rc"
 if pd_rc.exists():
