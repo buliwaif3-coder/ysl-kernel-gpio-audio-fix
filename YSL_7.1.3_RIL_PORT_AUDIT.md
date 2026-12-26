@@ -87,3 +87,19 @@ The radio port is not complete. The strongest current route is QRTR + libqmi + M
 Added `.github/workflows/audit-ysl-713-radio-abi.yml`. It downloads the exact pinned `linux-7.1.3-main.zip`, verifies SHA-256 `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`, and searches that exact source archive for `/dev/qmi`, QMI character-device registration, QRTR socket transport and the MSM8953/YSL radio config. The result is a non-flashable audit artifact. It does not compile or modify a kernel.
 
 This follow-up was added because the earlier source-level transport inspection used a public mainline reference branch rather than the exact pinned 7.1.3 archive. The exact-source workflow must complete before making a definitive statement that the 7.1.3 kernel lacks a `/dev/qmi` provider.
+
+
+## Exact pinned Linux 7.1.3 source audit — completed 2026-12-26
+
+The exact release asset `linux-7.1.3-main.zip` was downloaded in GitHub Actions and its SHA-256 matched the pinned value `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`. This closes the earlier gap where only a public reference branch had been inspected.
+
+Findings in that exact source archive:
+- No `/dev/qmi` reference was found in kernel driver/include/arm64 source paths.
+- No QMI/QRTR/modem-related character-device registration candidate was found by scanning `misc_register`, `register_chrdev`, `cdev_add`, `device_create` and `alloc_chrdev_region` candidates in the relevant driver trees.
+- The kernel QMI helper implementation in `drivers/soc/qcom/qmi_interface.c` creates an `AF_QIPCRTR` socket and uses QRTR control messages; it is a QRTR-socket transport, not a `/dev/qmi` character device.
+- The source contains QRTR Kconfig entries (`QRTR`, `QRTR_SMD`, `QRTR_TUN`) and Qualcomm RMNET/IPA QMI code. These provide transport/network and in-kernel modem-control support; they do not establish a userspace `/dev/qmi` endpoint.
+- The audit archive was produced successfully from the exact pinned source. The CI run completed successfully; this was a source audit only, not a kernel build.
+
+**Updated compatibility decision:** the shipped vendor `libreference-ril.so` expects `/dev/qmi`, while the exact 7.1.3 source implements QMI over QRTR sockets and has no matching character-device provider in the audited source. Do not try to launch that reference RIL as-is with this kernel. A compatibility shim would be a separate engineering project and is not the preferred route. Continue evaluating the QRTR-native `libqrtr + libqmi + ModemManager + mm-radio` stack instead.
+
+The complete system/system_ext audit has not yet run, so availability of ModemManager, libqmi/libqrtr and mm-radio in the system partition remains unverified. No RIL integration, build, ZIP or device flash has been performed.
