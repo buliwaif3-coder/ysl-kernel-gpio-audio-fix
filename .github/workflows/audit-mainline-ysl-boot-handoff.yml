@@ -1,0 +1,160 @@
+name: Audit YSL mainline LK2nd to Linux 7.1.3 handoff (NO FLASH)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/audit-mainline-ysl-boot-handoff.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Download and verify paired LineageOS 24 boot images
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/boot.img" -o boot.img
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/recovery.img" -o recovery.img
+          echo "9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a  boot.img" | sha256sum -c -
+          echo "43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e  recovery.img" | sha256sum -c -
+
+      - name: Parse LK2nd header, appended Linux Image and DTB handoff evidence
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import re
+          import struct
+          import zlib
+          from pathlib import Path
+
+          report = []
+          def log(s=""):
+              report.append(str(s))
+              print(s)
+
+          def u32(b, off):
+              return struct.unpack_from("<I", b, off)[0]
+
+          def align(n, a):
+              return (n + a - 1) // a * a
+
+          def ascii_hits(data, patterns):
+              out = []
+              for p in patterns:
+                  pos = data.lower().find(p.lower())
+                  if pos >= 0:
+                      out.append(f"{p.decode(errors='replace')}@{pos}")
+              return out
+
+          def inspect_image(name):
+              b = Path(name + ".img").read_bytes()
+              if b[:8] != b"ANDROID!":
+                  raise SystemExit(f"{name}: invalid Android boot magic")
+              ksize = u32(b, 8)
+              rsize = u32(b, 16)
+              second_size = u32(b, 24)
+              page = u32(b, 36)
+              dt_size = u32(b, 40)
+              if page not in (2048, 4096, 8192, 16384):
+                  raise SystemExit(f"{name}: invalid legacy page size {page}")
+              kstart = page
+              rstart = kstart + align(ksize, page)
+              second_start = rstart + align(rsize, page)
+              dtstart = second_start + align(second_size, page)
+              kernel = b[kstart:kstart + ksize]
+              ramdisk = b[rstart:rstart + rsize]
+              dtb = b[dtstart:dtstart + dt_size] if dt_size else b""
+              Path(f"{name}-header-kernel.bin").write_bytes(kernel)
+              Path(f"{name}-header-dtb.bin").write_bytes(dtb)
+              log(f"=== {name}.img Android header ===")
+              log(f"bytes={len(b)} legacy_page={page} kernel_size={ksize} ramdisk_size={rsize} second_size={second_size} dt_size={dt_size}")
+              log(f"kernel_offset={kstart} ramdisk_offset={rstart} second_offset={second_start} dtb_offset={dtstart}")
+              log(f"header_kernel_sha256={hashlib.sha256(kernel).hexdigest()} prefix={kernel[:16].hex()}")
+              log(f"header_kernel_strings={ascii_hits(kernel, [b'lk2nd-msm8953', b'lk2nd_init', b'Linux version'])}")
+              log(f"header_dtb_sha256={hashlib.sha256(dtb).hexdigest()} prefix={dtb[:16].hex()}")
+              log(f"header_dtb_device_strings={ascii_hits(dtb, [b'msm8953', b'motorola-potter', b'xiaomi,ysl', b'msm8953-xiaomi-ysl'])}")
+
+              candidates = [m.start() for m in re.finditer(b"\\x1f\\x8b\\x08", b)]
+              log(f"gzip_candidate_offsets={candidates}")
+              linux_payloads = []
+              for off in candidates:
+                  dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                  try:
+                      payload = dec.decompress(b[off:]) + dec.flush()
+                  except zlib.error as e:
+                      log(f"gzip_offset_{off}=invalid:{e}")
+                      continue
+                  if b"Linux version " not in payload and b"ARM\\x64" not in payload:
+                      log(f"gzip_offset_{off}=valid_non_linux_payload:{len(payload)}")
+                      continue
+                  unused = dec.unused_data
+                  sha = hashlib.sha256(payload).hexdigest()
+                  log(f"appended_linux_payload_offset={off} bytes={len(payload)} sha256={sha} unused_tail={len(unused)}")
+                  ver = re.search(rb"Linux version [^\\x00\\n]{1,220}", payload)
+                  if ver:
+                      log("kernel_version=" + ver.group(0).decode(errors="replace"))
+                  image_magics = [m.start() for m in re.finditer(b"ARM\\x64", payload)]
+                  log(f"arm64_image_magic_offsets={image_magics}")
+                  for magic_off in image_magics:
+                      hdr = magic_off - 56
+                      if hdr < 0 or hdr + 64 > len(payload):
+                          continue
+                      text_offset = struct.unpack_from("<Q", payload, hdr + 8)[0]
+                      image_size = struct.unpack_from("<Q", payload, hdr + 16)[0]
+                      flags = struct.unpack_from("<Q", payload, hdr + 24)[0]
+                      log(f"arm64_header_start={hdr} text_offset=0x{text_offset:x} image_size={image_size} flags=0x{flags:x} image_end={hdr + image_size if image_size else 'unspecified'}")
+                  fdt_offsets = [m.start() for m in re.finditer(b"\\xd0\\x0d\\xfe\\xed", payload)]
+                  log(f"fdt_magic_offsets={fdt_offsets[:100]} count={len(fdt_offsets)}")
+                  found_ysl_fdt = False
+                  for foff in fdt_offsets:
+                      if foff + 40 > len(payload):
+                          continue
+                      total = struct.unpack_from(">I", payload, foff + 4)[0]
+                      if total < 40 or total > 16 * 1024 * 1024 or foff + total > len(payload):
+                          continue
+                      fdt = payload[foff:foff + total]
+                      hits = ascii_hits(fdt, [b"xiaomi,ysl", b"msm8953-xiaomi-ysl", b"motorola,potter", b"ili9881c", b"qcom,msm8953"])
+                      if hits:
+                          log(f"fdt@{foff} totalsize={total} strings={hits}")
+                      if b"xiaomi,ysl" in fdt.lower() or b"msm8953-xiaomi-ysl" in fdt.lower():
+                          found_ysl_fdt = True
+                  log(f"YSL_FDT_FOUND_IN_APPENDED_PAYLOAD={found_ysl_fdt}")
+                  log(f"appended_payload_device_strings={ascii_hits(payload, [b'xiaomi,ysl', b'msm8953-xiaomi-ysl', b'motorola-potter', b'ysl-ili9881c'])}")
+                  Path(f"{name}-appended-linux.bin").write_bytes(payload)
+                  Path(f"{name}-gzip-unused-tail.bin").write_bytes(unused)
+                  linux_payloads.append((sha, payload, unused))
+              if not linux_payloads:
+                  raise SystemExit(f"{name}: no appended Linux payload found")
+              return linux_payloads[0][0], linux_payloads[0][2]
+
+          boot_sha, boot_tail = inspect_image("boot")
+          recovery_sha, recovery_tail = inspect_image("recovery")
+          log("=== Pair comparison ===")
+          log(f"boot_appended_linux_sha256={boot_sha}")
+          log(f"recovery_appended_linux_sha256={recovery_sha}")
+          log(f"same_appended_linux_payload={boot_sha == recovery_sha}")
+          log("NOTE: this audit reports binary evidence only; it does not prove which DTB LK2nd passes at runtime.")
+          Path("boot-handoff-audit.txt").write_text("\\n".join(report) + "\\n")
+          PY
+
+      - name: Upload boot handoff evidence (NO FLASH)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-mainline-LK2nd-Linux-boot-handoff-audit
+          path: |
+            boot-handoff-audit.txt
+            boot-header-kernel.bin
+            boot-header-dtb.bin
+            boot-appended-linux.bin
+            boot-gzip-unused-tail.bin
+            recovery-header-kernel.bin
+            recovery-header-dtb.bin
+            recovery-appended-linux.bin
+            recovery-gzip-unused-tail.bin
+          if-no-files-found: error
+          retention-days: 30
