@@ -129,6 +129,9 @@ The radio source integration now includes:
 
 These are source-level integration changes and static preflight checks only.
 No complete Android vendor image or radio daemon has been built or tested.
+The radio preflight workflow
+[51991187901](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51991187901)
+passed and produced `STATUS=PATCHED_AND_STATICALLY_VERIFIED_NOT_BUILT_OR_DEVICE_TESTED`.
 
 ## Work order
 
@@ -288,8 +291,11 @@ This confirms that the exact boot candidate DTB already enables the modem
 remoteproc and provides its MPSS/MBA/RMTFS memory reservations. It removes
 the need to invent a new YSL modem DTS. The new
 `scripts/audit_ysl_mpss_dtb.py` checks the same properties in both boot and
-recovery candidates in CI. This is structural evidence only; it does not prove
-that firmware loads or the modem registers on the network.
+recovery candidates in CI. Workflow run
+[51989714078](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51989714078)
+passed; its artifact reports `STATUS=YSL_MPSS_ENABLED_AND_RMTFS_MEMORY_PRESENT`
+for both images. This is structural evidence only; it does not prove that
+firmware loads or the modem registers on the network.
 
 
 ## AOSPExt build-contract correction (2026-12-26)
