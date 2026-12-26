@@ -64,8 +64,8 @@ write_once(
 )
 write_once(
     pd_bp,
-    '        "servreg_loc.c",\n',
-    '        "servreg_loc.c",\n        "lzma_decomp.c",\n',
+    '\t"servreg_loc.c",\n',
+    '\t"servreg_loc.c",\n\t"lzma_decomp.c",\n',
     "pd-mapper LZMA source",
 )
 write_once(
