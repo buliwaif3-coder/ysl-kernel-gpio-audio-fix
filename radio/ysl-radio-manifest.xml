@@ -2,7 +2,7 @@
 <manifest>
     <remote name="ysl-github" fetch="https://github.com/" />
 
-    <!-- QRTR socket library used by pd-mapper, rmtfs and tqftpserv. -->
+    <!-- QRTR socket library used by the MSM8953 RMTFS transport. -->
     <project name="sm4250-bengal/android_external_linux_msm_qrtr.git"
              path="external/linux-msm/qrtr"
              remote="ysl-github"
