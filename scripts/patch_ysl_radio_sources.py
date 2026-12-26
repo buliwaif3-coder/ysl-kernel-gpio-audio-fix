@@ -31,6 +31,15 @@ def insert_after_once(path: Path, marker: str, addition: str, label: str) -> Non
     path.write_text(data.replace(marker, marker + addition, 1))
 
 
+def insert_before_once(path: Path, marker: str, addition: str, label: str) -> None:
+    data = read(path)
+    if addition in data:
+        return
+    if data.count(marker) != 1:
+        raise SystemExit(f"{label}: expected one insertion point in {path}")
+    path.write_text(data.replace(marker, addition + marker, 1))
+
+
 # Install the radio fragments into the real MSM8953 device tree and wire them
 # into its normal BoardConfig/product build.
 shutil.copy2(repo_root / "radio/ysl-radio-board.mk", device_root / "ysl-radio-board.mk")
@@ -56,6 +65,25 @@ insert_after_once(
     "$(call inherit-product, device/xiaomi/mi89xx-mainline/device.mk)\n",
     "$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)\n",
     "include YSL radio product packages",
+)
+
+
+# The legacy Xiaomi YSL init explicitly publishes EFS partitions from the
+# SDHCI by-name tree. Add them before the post-fs action triggers remoteproc.
+device_init = device_root / "init/init.mi8953_a.rc"
+efs_symlink_action = (
+    "on post-fs && property:ro.boot.bootdevice=7864900.sdhci\n"
+    "    wait /dev/block/platform/soc/7824900.sdhci/by-name/modem 10\n"
+    "    symlink /dev/block/platform/soc/7824900.sdhci/by-name/modemst1 /dev/block/bootdevice/by-name/modemst1\n"
+    "    symlink /dev/block/platform/soc/7824900.sdhci/by-name/modemst2 /dev/block/bootdevice/by-name/modemst2\n"
+    "    symlink /dev/block/platform/soc/7824900.sdhci/by-name/fsc /dev/block/bootdevice/by-name/fsc\n"
+    "    symlink /dev/block/platform/soc/7824900.sdhci/by-name/fsg /dev/block/bootdevice/by-name/fsg\n"
+)
+insert_before_once(
+    device_init,
+    "on post-fs\n",
+    efs_symlink_action,
+    "create YSL EFS by-name links before remoteproc",
 )
 
 
@@ -145,6 +173,12 @@ if radio_trigger not in radio_data:
 rmtfs_data = read(rmtfs_rc)
 if firmware_action not in rmtfs_data:
     raise SystemExit("YSL firmware-class path was not installed")
+device_init_data = read(device_init)
+for partition in ("modemst1", "modemst2", "fsc", "fsg"):
+    if f"/by-name/{partition} /dev/block/bootdevice/by-name/{partition}" not in device_init_data:
+        raise SystemExit(f"YSL EFS symlink missing for {partition}")
+if device_init_data.find("on post-fs && property:ro.boot.bootdevice=7864900.sdhci") > device_init_data.find("on post-fs\n"):
+    raise SystemExit("YSL EFS symlinks must be declared before remoteproc post-fs action")
 if "service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" not in rmtfs_data:
     raise SystemExit("qcom-common RMTFS command must retain read-only EFS and remoteproc sync")
 if "    disabled\n" not in rmtfs_data[rmtfs_data.find("service vendor.rmtfs "):]:
