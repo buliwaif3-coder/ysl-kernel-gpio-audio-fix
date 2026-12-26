@@ -518,3 +518,17 @@ integration audit succeeded.
 static CI. It does not prove the PCM device works at runtime, that the
 ModemManager call-state lifecycle retries as expected on the handset, or
 that call audio works. A full Android build and device test remain outstanding.
+
+
+## q6voiced init supervision audit (2026-12-26)
+
+The static audit now also checks the installed q6voiced init service contract:
+late_start class, audio user/group, D-Bus-running start trigger, and
+`restart_period 5`. This guards against packaging a call-audio daemon that
+starts before its system bus or is left without init restart supervision.
+
+GitHub Actions run #122
+[51994852752](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51994852752)
+passed on commit `0e09a1c2685c60a494116698f23ee41e0e56ea4c`.
+This is a static init-configuration check only; it does not demonstrate
+that init actually starts/restarts q6voiced on a running YSL device.
