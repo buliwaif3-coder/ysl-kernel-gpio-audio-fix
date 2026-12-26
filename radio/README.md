@@ -10,34 +10,32 @@ inspected: model `Xiaomi Redmi S2/Y2`, compatible `xiaomi,ysl` /
 `qcom,msm8953`, and MPSS remoteproc
 `qcom,msm8953-mss-pil` at `/soc@0/remoteproc@4080000` is
 `status = okay`. The DTB also has MPSS/MBA reserved memory and the RMTFS
-memory region with client-id 1. CI now audits these exact properties in both
+memory region with client-id 1. CI audits these exact properties in both
 boot and recovery candidates. This confirms DTB configuration, not runtime
 modem firmware startup.
 
-The mainline vendor image contains `qrtr-cfg`, `rmtfs_mem.ko`, and the
-normal module list requests `qrtr_smd`, `qrtr`, `qmi_helpers`, and the
-Q6 voice modules. MSM8953-specific postmarketOS support uses the smaller
-`qrtr + rmtfs + msm-modem-uim-selection + q6voiced` stack. It does not
-include `pd-mapper` or `tqftpserv` in the MSM8953 device package.
+The base mainline manifest supplies `device/mainline/qcom-common` and
+`hardware/mainline/qcom`, including the QRTR C library, RMTFS daemon,
+`rmtfs.rc`, and their SELinux policy. The MSM8953 postmarketOS reference
+package uses the smaller `qrtr + rmtfs + msm-modem-uim-selection + q6voiced`
+stack; it does not need the generic PDR/TFTP service path.
 
-The generic GloDroid `init.mainline.qcom.rc` starts `pd-mapper`,
-`tqftpserv`, and `rmtfs` together when
-`ro.vendor.qcom.soc.enable_modem_services=1`. For YSL, the product fragment
-sets that property to `0`. The patch modifies the native
-`mi8953_a/init/init.mi8953_a.rc`: after loading kernel modules it configures
-QRTR, creates the firmware/RMTFS directories, starts `vendor.rmtfs`, and
-only then triggers `start_all_remoteproc`. This avoids starting generic
-services that are not part of the MSM8953 reference package and guarantees
-RMTFS is ready before the modem remoteproc. This init override is
-source-audited, not device-tested.
+The generic qcom-common init sequence runs `start_all_remoteproc` first and
+then triggers `start_modem_services`. Its default property-1 action starts
+generic PDR/TFTP services, RMTFS, and ModemManager together. The YSL product
+sets both `ro.vendor.qcom.soc.enable_modem_services=0` and
+`vendor.qcom.soc.enable_modem_services=0`, suppressing that default action.
+A YSL-only action on the same `start_modem_services` event loads
+`rmnet.ko`, runs `qrtr-cfg 1`, and starts only RMTFS. This preserves the
+qcom-common remoteproc ordering and avoids launching PDR/TFTP services.
 
-The modem partition is mounted read-only at `/vendor/firmware_mnt` by
-`fstab.mi8953_a`; the RMTFS firmware-class path is set to that exact mount.
-The RMTFS service is declared disabled and explicitly started by the patched
-MSM8953 device init, after module loading and before remoteproc. It keeps
-the upstream `-r` read-only EFS mode for the first flight: modem writes to
-`modemst1/modemst2/fsg/fsc` are not persisted. Do not remove `-r` until a
-verified EFS backup exists and a separate write-enabled test is approved.
+The qcom-common RMTFS service uses
+`rmtfs -o /dev/block/by-name -P -r -s`: `-s` synchronizes with the modem
+remoteproc, while `-r` keeps EFS read-only for the first flight. Its
+firmware-class path is set during `early-init` to
+`/vendor/firmware_mnt`, matching `fstab.mi8953_a`. Do not remove `-r`
+until a verified EFS backup exists and a separate write-enabled test is
+approved.
 
 ## QRTR and Android userspace
 
