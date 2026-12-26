@@ -53,9 +53,9 @@ print("AOSPExt libqmi and ModemManager now build with QRTR enabled via libqrtr-g
 # Add the MSM8953 Q6DSP voice-call helper to the same AOSPExt Meson pipeline.
 android_mk = root / "Android.mk"
 android_data = android_mk.read_text()
-include_line = "include $(LOCAL_PATH)/meson_q6voiced.mk\\n"
+include_line = "include $(LOCAL_PATH)/meson_q6voiced.mk\n"
 if include_line not in android_data:
-    android_mk.write_text(android_data.rstrip() + "\\n" + include_line)
+    android_mk.write_text(android_data.rstrip() + "\n" + include_line)
 
 q6voiced_recipe = root / "meson_q6voiced.mk"
 recipe = """# YSL/MSM8953 Q6DSP voice-call PCM activation helper.
