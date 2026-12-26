@@ -406,3 +406,22 @@ commit `040cfe5dc47556aef57c99f7c6a494dae74e81b3`. The run successfully
 checked out every pinned source, applied both patchers, passed the expanded
 radio integration audit and shell syntax checks, and uploaded its report.
 This still is not a Soong/AOSPExt compile or a device RIL test.
+
+
+## rmnet modprobe self-check correction (2026-12-26)
+
+A later cleanup changed the YSL rmnet invocation to the exact silent form
+used by the device tree's normal module loader:
+
+```rc
+exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules rmnet.ko
+```
+
+The generated action and top-level audit already expected this form, but
+the patcher's own post-patch self-check still expected the older command
+without `-s`. This caused preflight runs #110 and #111 to stop during patch
+application, before the integration audit. Fixed the self-check to require
+the exact emitted command. Run #112
+[51992981909](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992981909)
+passed: patch application, full static audit, shell syntax and artifact upload.
+No Soong/AOSPExt build or handset test was performed.
