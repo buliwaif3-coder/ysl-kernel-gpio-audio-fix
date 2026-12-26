@@ -190,7 +190,7 @@ if "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0"
 ysl_action = mainline_data.split(
     "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0", 1
 )[1].split("\non ", 1)[0]
-for required in ("exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules rmnet.ko", "exec - root -- /vendor/bin/qrtr-cfg 1", "start vendor.rmtfs"):
+for required in ("exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules rmnet.ko", "exec - root -- /vendor/bin/qrtr-cfg 1", "start vendor.rmtfs"):
     if required not in ysl_action:
         raise SystemExit(f"YSL modem service action is missing: {required}")
 if "start vendor.pd-mapper" in ysl_action or "start vendor.tqftpserv" in ysl_action:
