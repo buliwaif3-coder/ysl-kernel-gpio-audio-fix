@@ -28,7 +28,9 @@ The release boot image is a chained LK2nd + Linux image, not a conventional boot
 
 Therefore, seeing `lk2nd-msm8953 next-7dc1bdb6` is evidence that the first-stage LK2nd ran; it does **not** prove that Linux started. Conversely, the boot image does contain Linux 7.1.3, contrary to the earlier audit conclusion.
 
-**Still unresolved before flashing:** the exact YSL DTB selection/handoff. The small header QCDT visibly identifies Potter; the audit has not yet proved which YSL DTB is passed to the appended Linux Image. Do not flash the release boot image by itself or treat the LK2nd banner as a successful Linux boot.
+**Concrete QCDT mismatch:** the header table is QCDT v2 with 9 records. Eight records use SoC 0x125 and Potter board IDs (0x44/0x80a0, 0x44/0x81a0, 0x44/0x81b0, 0x44/0x82a0, 0x45/0x82a0, 0x45/0x82a2, 0x45/0x82b2, 0x46/0x83a0); the ninth is SoC 0x152 / Samsung J8. There is no YSL record for SoC 0x125 / board ID 0x8 / subtype 0. The source repository `msm8953-mainline/lk2nd` does contain `dts/msm8953-xiaomi-ysl.dts` and includes it in `dts/rules.mk`, so the shipped LK2nd DTB table does not match the source tree's full supported-device list.
+
+This is a strong candidate boot blocker if LK2nd relies on this embedded QCDT table. The primary bootloader may still pass an external DTB, so the runtime handoff path must be confirmed before calling this the proven root cause. A separate CI workflow now builds the pinned LK2nd source and requires a YSL QCDT record. Do not flash the release boot image by itself or treat the LK2nd banner as a successful Linux boot.
 
 ## Matching kernel and vendor ABI
 
@@ -44,7 +46,9 @@ The YSL-specific payload is present:
 - AW2013 LED module.
 - YSL firmware directory: `/odm/firmware/qcom/msm8953/xiaomi/ysl/` (A506 ZAP files).
 
-The vendor's `modules.load.normal` explicitly includes `qrtr_smd`, `qrtr`, `qmi_helpers`, `qcom_q6v5_mss`, `qcom_q6v5_pas`, `rmnet` dependencies and the Qualcomm remoteproc/audio stack. `init.mi8953_a.rc` loads this module list and triggers `start_all_remoteproc`. The MSM8953 init fragment enables modem services.
+The exact kernel config was recovered from the Linux Image's embedded `IKCFG_ST` / `IKCFG_ED` block (CONFIG_IKCONFIG=y). It confirms `CONFIG_LOCALVERSION="-msm8953"`, `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m`, `CONFIG_QCOM_QMI_HELPERS=m`, `CONFIG_QCOM_RMTFS_MEM=m`, `CONFIG_QCOM_Q6V5_MSS=m`, `CONFIG_QCOM_PDR_HELPERS=m`, and `CONFIG_QCOM_PDR_MSG=m`. Importantly, `CONFIG_QCOM_PD_MAPPER` is **not set**.
+
+The vendor's `modules.load.normal` explicitly includes `qrtr_smd`, `qrtr`, `qmi_helpers`, `qcom_q6v5_mss`, `qcom_q6v5_pas`, `pdr_interface`, `qcom_pdr_msg`, `rmtfs_mem` and the Qualcomm remoteproc/audio stack. `init.mi8953_a.rc` loads this module list and triggers `start_all_remoteproc`. The MSM8953 init fragment enables modem services. The exact config is a much stronger basis for reproducing the kernel than the old RR-specific generated config.
 
 Do not reuse the old RR build workflow's `-ysl-713-device` localversion or its legacy ION/KGSL/FB_MSM hard gates. The mainline vendor expects the `7.1.3-msm8953+` module ABI and mainline DRM/V4L2/QRTR interfaces. A new kernel build must first reproduce the paired release's config and kernel release, then compare module symbol CRCs before it can replace the release kernel.
 
@@ -70,7 +74,11 @@ The vendor does provide the kernel transport prerequisites:
 - `init.mainline.qcom.msm8953.rc` enables modem services for MSM8953.
 - `init.mainline.qcom.rc` runs `qrtr-cfg 1` and requests `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`.
 
-However, those three service declarations/binaries were not found in the vendor image's init files or vendor/bin inventory. Their providers must be searched in the complete system/system_ext/APEX payload before assuming the modem firmware path is ready. This is a concrete unresolved boot/runtime dependency.
+The full vendor and system/system_ext/product audits found no providers for these services: no `pd-mapper`, `tqftpserv`, or `rmtfs` executable and no corresponding service declarations. The vendor contains only `qrtr-cfg` and the `rmtfs_mem.ko` kernel module. The system APEX inventory contains no modem daemon package.
+
+Because the exact kernel config has `CONFIG_QCOM_PD_MAPPER` disabled, the userspace `pd-mapper` daemon is required; the kernel's PDR helper modules do not replace that daemon. The upstream `linux-msm/pd-mapper` repository provides an Android.bp but no init_rc, so a `vendor.pd-mapper` service file must be supplied. Android.bp + init_rc ports for `tqftpserv` and `rmtfs` are available in `sm4250-bengal/android_external_linux_msm_tqftpserv` and `sm4250-bengal/android_external_linux_msm_rmtfs`, branch `bengal-24.0`; both depend on userspace `libqrtr`. These are porting candidates, not yet integrated or tested on MSM8953.
+
+This is a confirmed missing userspace layer in the paired release, not merely an absent Android Radio HAL. Without it, the generic init file's `start vendor.pd-mapper`, `start vendor.tqftpserv`, and `start vendor.rmtfs` commands have no service providers.
 
 ### Candidate Android radio stack
 
@@ -91,10 +99,10 @@ This is the best-supported RIL architecture candidate, not a working YSL RIL yet
 ## Work order
 
 1. **Boot handoff audit:** identify the YSL DTB actually passed by LK2nd to the appended Linux 7.1.3 Image; resolve why the user's previous attempt stopped at the LK2nd screen.
-2. **Modem firmware services audit:** search system, system_ext and APEX for providers of `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`; verify firmware/remoteproc startup requirements.
-3. **Reproduce paired kernel ABI:** recover the exact release config, reproduce `7.1.3-msm8953+`, and compare vendor module symbol CRCs. No arbitrary localversion.
+2. **Restore modem firmware services:** package userspace `pd-mapper`, `tqftpserv`, and `rmtfs` with init definitions; verify YSL firmware paths, EFS partition names and remoteproc startup ordering. Keep EFS read-only for the first test if that mode permits modem initialization.
+3. **Reproduce paired kernel ABI:** use the extracted embedded config, reproduce `7.1.3-msm8953+`, and compare vendor module symbol CRCs. No arbitrary localversion.
 4. **Integrate QRTR radio userspace:** build libqrtr/libqmi/ModemManager/mm-radio for Android 17; add product packages, init, VINTF and SELinux rules.
-5. **Runtime radio validation:** QRTR node discovery → ModemManager modem enumeration → SIM ready → network registration → SMS → mobile data → voice call. Do not mark any stage complete without device logs.
+5. **Runtime radio validation:** QRTR node discovery → modem firmware ready → ModemManager modem enumeration → SIM ready → network registration → SMS → mobile data → voice call. Do not mark any stage complete without device logs.
 6. Only after boot and radio checks pass, prepare a TWRP-flashable package with exact partition assertions and rollback protection.
 
 ## Safety / completion state
@@ -106,3 +114,16 @@ This is the best-supported RIL architecture candidate, not a working YSL RIL yet
 - The release boot image is not approved for flashing until YSL DTB handoff and installer identity are verified.
 
 Primary supporting audit: `YSL_7.1.3_RIL_PORT_AUDIT.md`.
+
+
+## Exact kernel config and modem daemon gap (2026-12-26)
+
+The boot-handoff CI now extracts the release kernel's embedded `kernel.config`. This established the critical distinction between kernel QRTR/PDR helper modules and the missing userspace modem services:
+
+- `CONFIG_QCOM_PD_MAPPER` is not set, so the userspace PD mapper is required for this kernel build.
+- `CONFIG_QCOM_PDR_HELPERS=m` and `CONFIG_QCOM_PDR_MSG=m` are present and the vendor packages their modules; these do not provide the missing PD mapper daemon.
+- `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m`, `CONFIG_QCOM_QMI_HELPERS=m`, and `CONFIG_QCOM_RMTFS_MEM=m` are enabled and corresponding modules are present.
+- `tqftpserv` and `rmtfs` Android.bp/init_rc ports exist in the SM4250 Bengal Android 17 tree. Their source is QRTR-generic, but their firmware paths, SELinux access and partition mapping still need YSL-specific review.
+- The upstream userspace `pd-mapper` source is deprecated only when the in-kernel `CONFIG_QCOM_PD_MAPPER` implementation is enabled; that option is disabled in this exact kernel config, so the userspace daemon is the correct candidate.
+
+No daemon packages have been copied into the Android tree or built yet.
