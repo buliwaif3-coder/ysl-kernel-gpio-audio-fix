@@ -26,6 +26,18 @@ replace_once(
     "libqmi pkg-config dependency",
 )
 replace_once(libqmi, "-Dqrtr=false", "-Dqrtr=true", "libqmi QRTR option")
+replace_once(
+    libqmi,
+    "TMP_OUT_BIN := qmicli qmi-firmware-update qmi-network qmi-proxy",
+    "TMP_OUT_BIN := qmi-firmware-update qmi-network",
+    "avoid qmicli/qmi-proxy module collisions with qcom-common vendor variants",
+)
+replace_once(
+    libqmi,
+    "    $(foreach bin,$(TMP_OUT_BIN), bin:$(bin)::$(bin):)",
+    "    $(foreach bin,$(TMP_OUT_BIN), bin:$(bin)::$(bin):) \\\n    bin:qmicli::qmicli-ysl:",
+    "install QRTR-enabled qmicli under a YSL-specific module name",
+)
 
 replace_once(
     modemmanager,
