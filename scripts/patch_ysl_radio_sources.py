@@ -52,6 +52,24 @@ write_once(
 add_service_options(rmtfs_rc, "vendor.rmtfs", "    class late_start\n")
 
 
+# Start RMTFS after vendor modules are loaded but before remoteproc is triggered.
+device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc")
+write_once(
+    device_init,
+    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n    trigger start_all_remoteproc\n",
+    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n"
+    "    exec - root -- /vendor/bin/qrtr-cfg 1\n"
+    "    mkdir /data/vendor/readonly 0775 root radio\n"
+    "    mkdir /data/vendor/readonly/firmware 0775 root radio\n"
+    "    mkdir /data/vendor/readonly/firmware/image 0775 root radio\n"
+    "    mkdir /data/vendor/readwrite 0775 root radio\n"
+    "    write /sys/class/firmware/timeout 1\n"
+    "    start vendor.rmtfs\n"
+    "    trigger start_all_remoteproc\n",
+    "start RMTFS before MSM8953 remoteproc",
+)
+
+
 # SIM/UIM selection is a one-shot gate before ModemManager.
 modem_rc = mm_root / "modem_manager.rc"
 modem_data = read(modem_rc)
@@ -112,6 +130,11 @@ if "    disabled\n" not in rmtfs_block or "    restart_period 5\n" not in rmtfs_
     raise SystemExit("RMTFS service is not disabled/retry-enabled for explicit start")
 if "/data/vendor/readonly/firmware" not in rmtfs_data:
     raise SystemExit("YSL firmware-class path was not installed")
+device_init_data = read(device_init)
+rmtfs_start_index = device_init_data.find("    start vendor.rmtfs")
+remoteproc_start_index = device_init_data.find("    trigger start_all_remoteproc")
+if rmtfs_start_index < 0 or remoteproc_start_index < 0 or rmtfs_start_index > remoteproc_start_index:
+    raise SystemExit("RMTFS must start before the MSM8953 remoteproc trigger")
 if "on property:init.svc.vendor.modem-uim-selection=stopped" not in read(modem_rc):
     raise SystemExit("ModemManager is not gated on UIM selection completion")
 if "    disabled\n" not in read(modem_rc)[read(modem_rc).find("service vendor.modemmanager "):]:
