@@ -10,7 +10,7 @@ def require(condition, message):
 
 manifest = ET.parse("radio/ysl-radio-manifest.xml").getroot()
 projects = manifest.findall("project")
-require(len(projects) == 5, "radio local manifest has five pinned source projects")
+require(len(projects) == 3, "radio local manifest has three pinned extra source projects")
 for project in projects:
     require(bool(re.fullmatch(r"[0-9a-f]{40}", project.attrib.get("revision", ""))),
             f"{project.attrib.get('path')} is pinned to a full commit")
@@ -36,7 +36,7 @@ require("kernel/mainline/msm8953-mainline" in target_board and
         "mi8953_a target uses the MSM8953 mainline kernel and includes YSL DTB")
 board_config = (device_root / "BoardConfig.mk").read_text()
 device_product = (device_root / "device.mk").read_text()
-require("include device/xiaomi/mi89xx-mainline/mi8953_a/ysl-radio-board.mk" in board_config,
+require("include $(DEVICE_PATH)/mi8953_a/ysl-radio-board.mk" in board_config,
         "mi8953_a BoardConfig includes the YSL radio build fragment")
 require("$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)" in device_product,
         "mi8953_a device product inherits the YSL radio package fragment")
@@ -52,9 +52,8 @@ for relpath in (
     require((device_root / relpath).is_file(),
             f"YSL radio build input is installed in device tree: {relpath}")
 for package in (
-    "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
+    "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
     "msm-modem-uim-selection", "msm-modem-uim-selection.rc",
-    "rmtfs",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
 ):
@@ -75,9 +74,9 @@ for name, data in (("libqmi", aospext_qmi), ("ModemManager", aospext_mm)):
             f"{name} links the QRTR GLib transport")
 
 modules = {
-    "libqrtr": Path("external/linux-msm/qrtr/Android.bp"),
+    "libqrtr": Path("hardware/mainline/qcom/qrtr/Android.bp"),
     "libqrtr-glib": Path("external/libqrtr-glib/Android.bp"),
-    "rmtfs": Path("external/linux-msm/rmtfs/Android.bp"),
+    "rmtfs": Path("hardware/mainline/qcom/rmtfs/Android.bp"),
     "android.hardware.mm-radio-service": Path("hardware/mainline/mm-radio/Android.bp"),
     "modem_manager.rc": Path("hardware/mainline/mm-radio/Android.bp"),
 }
@@ -85,24 +84,28 @@ for name, path in modules.items():
     data = path.read_text()
     require(f'name: "{name}"' in data, f"Soong module {name} exists in {path}")
 
-rmtfs_rc = Path("external/linux-msm/rmtfs/rmtfs.rc").read_text()
-require("/vendor/firmware_mnt" in rmtfs_rc,
+rmtfs_rc = Path("device/mainline/qcom-common/init/rmtfs.rc").read_text()
+require("write /sys/module/firmware_class/parameters/path /vendor/firmware_mnt" in rmtfs_rc,
         "rmtfs sets the mainline firmware-class root")
 fstab = Path("device/xiaomi/mi89xx-mainline/mi8953_a/fstab/fstab.mi8953_a").read_text()
 require("/dev/block/by-name/modem /vendor/firmware_mnt vfat ro" in fstab,
         "MSM8953 fstab mounts the modem partition read-only at firmware_mnt")
-require("service vendor.rmtfs" in rmtfs_rc and "restart_period 5" in rmtfs_rc,
-        "rmtfs service is declared and retry-enabled")
-require("/vendor/bin/rmtfs -r -P -o /dev/block/by-name" in rmtfs_rc,
-        "RMTFS starts in read-only EFS mode using by-name partition lookup")
+require("service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" in rmtfs_rc,
+        "qcom-common RMTFS uses read-only EFS and remoteproc synchronization")
+require("    disabled" in rmtfs_rc,
+        "qcom-common RMTFS remains disabled for explicit pre-remoteproc start")
 
 device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
 require("qrtr-cfg 1" in device_init and "start vendor.rmtfs" in device_init,
         "YSL init configures QRTR and starts RMTFS")
 require(device_init.find("start vendor.rmtfs") < device_init.find("trigger start_all_remoteproc"),
         "RMTFS starts before MSM8953 remoteproc")
-require("PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0" in product,
-        "generic GloDroid modem start trigger is disabled for MSM8953")
+require("ro.vendor.qcom.soc.enable_modem_services=0" in product and
+        "vendor.qcom.soc.enable_modem_services=0" in product,
+        "generic qcom-common modem start triggers are disabled for MSM8953")
+soc_product = Path("device/mainline/qcom-common/soc/msm8953/product.mk").read_text()
+require("rmtfs" in soc_product and "rmtfs.rc" in soc_product and "qrtr-cfg" in soc_product,
+        "base MSM8953 product supplies qcom-common QRTR and RMTFS packages")
 
 mm_root = Path("hardware/mainline/mm-radio")
 radio_rc = (mm_root / "android.hardware.radio.rc").read_text()
