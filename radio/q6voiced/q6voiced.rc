@@ -1,0 +1,10 @@
+service vendor.q6voiced /vendor/bin/q6voiced hw:0,4
+    class late_start
+    user audio
+    group audio system
+    disabled
+    restart_period 5
+    setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/data/vendor/dbus/system_bus_socket
+
+on property:init.svc.vendor.dbus-daemon=running
+    start vendor.q6voiced
