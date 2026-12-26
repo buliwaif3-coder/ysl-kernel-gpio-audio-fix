@@ -100,7 +100,7 @@ require("on start_modem_services && property:vendor.qcom.soc.enable_modem_servic
         "YSL-only modem action runs after the common remoteproc sequence")
 ysl_action = mainline_rc.split(
     "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0", 1
-)[1].split("\\non ", 1)[0]
+)[1].split("\non ", 1)[0]
 require("modprobe rmnet.ko" in ysl_action and "qrtr-cfg 1" in ysl_action and
         "start vendor.rmtfs" in ysl_action,
         "YSL action loads rmnet, configures QRTR and starts RMTFS")
