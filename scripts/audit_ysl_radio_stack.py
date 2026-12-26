@@ -44,8 +44,8 @@ for package in (
 ):
     require(package in product, f"product fragment includes {package}")
 
-aospext_qmi = Path("external-aospext/meson_libqmi.mk").read_text()
-aospext_mm = Path("external-aospext/meson_modemmanager.mk").read_text()
+aospext_qmi = Path("glodroid/vendor/aospext/meson_libqmi.mk").read_text()
+aospext_mm = Path("glodroid/vendor/aospext/meson_modemmanager.mk").read_text()
 for name, data in (("libqmi", aospext_qmi), ("ModemManager", aospext_mm)):
     require("MESON_GEN_PKGCONFIGS :=" in data,
             f"{name} uses the pinned AOSPExt pkg-config variable")
@@ -125,13 +125,13 @@ report = [
 ]
 Path("YSL-radio-integration-preflight.txt").write_text("\n".join(report) + "\n")
 
-q6voiced_mk = Path("external-aospext/meson_q6voiced.mk").read_text()
+q6voiced_mk = Path("glodroid/vendor/aospext/meson_q6voiced.mk").read_text()
 q6voiced_source = Path("external/q6voiced")
 q6voiced_meson = (q6voiced_source / "meson.build").read_text()
 q6voiced_c = (q6voiced_source / "src/q6voiced.c").read_text()
 q6voiced_rc = Path("radio/q6voiced/q6voiced.rc").read_text()
 q6voiced_bp = Path("radio/q6voiced/Android.bp").read_text()
-aospext_android_mk = Path("external-aospext/Android.mk").read_text()
+aospext_android_mk = Path("glodroid/vendor/aospext/Android.mk").read_text()
 require("meson_q6voiced.mk" in aospext_android_mk,
         "AOSPExt includes the q6voiced Meson recipe")
 require(r"\ninclude $(LOCAL_PATH)/meson_q6voiced.mk" not in aospext_android_mk,
