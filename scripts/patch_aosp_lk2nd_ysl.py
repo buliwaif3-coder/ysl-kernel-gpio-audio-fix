@@ -27,7 +27,7 @@ rules = rules.replace(
     1,
 )
 
-dts = r'''// SPDX-License-Identifier: GPL-2.0-only
+dts = '''// SPDX-License-Identifier: GPL-2.0-only
 
 /dts-v1/;
 
