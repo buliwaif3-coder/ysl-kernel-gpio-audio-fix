@@ -1,0 +1,65 @@
+name: Audit exact YSL Linux 7.1.3 radio transport ABI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/audit-ysl-713-radio-abi.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Install inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unzip ripgrep file binutils
+
+      - name: Download and verify exact Linux 7.1.3 source archive
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/linux-7.1.3-main.zip" -o linux-7.1.3-main.zip
+          echo "e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d  linux-7.1.3-main.zip" | sha256sum -c -
+          mkdir target-src
+          unzip -q linux-7.1.3-main.zip -d target-src
+          test -s target-src/linux-7.1.3-main/drivers/soc/qcom/qmi_interface.c
+
+      - name: Audit QMI character device versus QRTR transport
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/target-src/linux-7.1.3-main"
+          mkdir -p audit
+          {
+            echo "=== Exact source archive ==="
+            sha256sum linux-7.1.3-main.zip
+            echo "=== QMI / QRTR / modem source paths ==="
+            find "$SRC/drivers" "$SRC/include" -type f 2>/dev/null | grep -Ei 'qmi|qrtr|rmnet|wwan|modem|remoteproc|rpmsg' | sort || true
+            echo "=== /dev/qmi references in exact source ==="
+            grep -RInF --exclude='*.cmd' --exclude='*.o' --exclude='*.a' '/dev/qmi' "$SRC/drivers" "$SRC/include" "$SRC/arch/arm64" 2>/dev/null || true
+            echo "=== Character-device implementation candidates ==="
+            grep -RInE --include='*.c' --include='*.h' 'misc_register|register_chrdev|cdev_add|device_create|alloc_chrdev_region' "$SRC/drivers/soc/qcom" "$SRC/drivers/net" "$SRC/drivers/char" 2>/dev/null | grep -iE 'qmi|qrtr|modem|bam|rmnet' | head -500 || true
+            echo "=== QMI core transport implementation ==="
+            grep -nE 'AF_QIPCRTR|sock_create|sockaddr_qrtr|QRTR' "$SRC/drivers/soc/qcom/qmi_interface.c" "$SRC/include/linux/soc/qcom/qmi.h" 2>/dev/null | head -200 || true
+            echo "=== Relevant Kconfig symbols in source ==="
+            grep -RInE 'config (QCOM_QMI_HELPERS|QRTR|QRTR_SMD|QRTR_TUN|RMNET|QMI_WWAN)' "$SRC/drivers" "$SRC/net" 2>/dev/null | head -200 || true
+            echo "=== MSM8953 and YSL fragment settings ==="
+            grep -nE 'QMI|QRTR|RMNET|IPA|RPMSG|REMOTE_PROC' "$SRC/arch/arm64/configs/msm8953.config" "$SRC/arch/arm64/configs/xiaomi-ysl.config" 2>/dev/null || true
+            echo "=== Initial conclusion (source audit only) ==="
+            if grep -RIlF --include='*.c' --include='*.h' '/dev/qmi' "$SRC/drivers" "$SRC/include" 2>/dev/null | grep -q .; then
+              echo "A /dev/qmi string exists in kernel source; inspect the matching implementation before deciding compatibility."
+            else
+              echo "No /dev/qmi string found in kernel source. This is not by itself proof of absence; inspect character-device candidates and runtime node creation."
+            fi
+          } | tee audit/ysl-713-radio-transport-audit.txt
+
+      - name: Upload exact-source radio ABI audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-7.1.3-exact-source-radio-transport-audit
+          path: audit/ysl-713-radio-transport-audit.txt
+          if-no-files-found: error
+          retention-days: 30
