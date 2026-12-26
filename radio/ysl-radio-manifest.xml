@@ -29,4 +29,9 @@
              path="external/q6voiced"
              remote="ysl-github"
              revision="f5c6628781a73da4b053bff66aaf4b51834fea0b" />
+    <!-- Shared MSM8953 mainline device tree: patch RMTFS before remoteproc. -->
+    <project name="me-cafebabe-aosp-mainline/android_device_xiaomi_mi89xx-mainline.git"
+             path="device/xiaomi/mi89xx-mainline"
+             remote="ysl-github"
+             revision="9841cebbcba93b6188ac2f392d5070c4cdb0d2e1" />
 </manifest>
