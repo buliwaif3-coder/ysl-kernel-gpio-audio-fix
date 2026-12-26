@@ -169,6 +169,26 @@ if radio_trigger not in radio_data:
     radio_rc.write_text(radio_data.rstrip() + "\n\n" + radio_trigger)
 
 
+# The upstream HAL keeps its free frontends in a HashMap. With one modem,
+# iteration order is randomized, so it can bind the only modem to slot2 even
+# though this YSL target declares only slot1 in VINTF. Use BTreeMap so slot1
+# is always selected first.
+manager_rs = mm_root / "src/radio_hal_manager.rs"
+manager_data = read(manager_rs)
+for old, new, label in (
+    ("collections::HashMap,", "collections::BTreeMap,", "ordered frontend map import"),
+    ("Mutex<HashMap<String /*slot*/, FrontendBinding>>", "Mutex<BTreeMap<String /*slot*/, FrontendBinding>>", "ordered frontend map type"),
+    ("frontends: Mutex::new(HashMap::new())", "frontends: Mutex::new(BTreeMap::new())", "ordered frontend map initializer"),
+):
+    if new not in manager_data:
+        if manager_data.count(old) != 1:
+            raise SystemExit(f"{label}: expected one exact match in {manager_rs}")
+        manager_data = manager_data.replace(old, new, 1)
+if "HashMap" in manager_data or manager_data.count("BTreeMap") != 3:
+    raise SystemExit("mm-radio frontend slots are not deterministically ordered")
+manager_rs.write_text(manager_data)
+
+
 # Sanity checks after patching.
 rmtfs_data = read(rmtfs_rc)
 if firmware_action not in rmtfs_data:
