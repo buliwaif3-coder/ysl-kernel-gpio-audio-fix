@@ -41,9 +41,9 @@ Important gaps in the audited vendor partition:
 
 ## Kernel transport compatibility
 
-The mainline kernel tree contains the Qualcomm QMI core (`drivers/soc/qcom/qmi_interface.c`) implemented over QRTR sockets, plus QRTR and Qualcomm RMNET networking support. The vendor image packages the corresponding QRTR/QMI/RMNET modules.
+The public mainline kernel branch inspected for transport architecture contains the Qualcomm QMI core (`drivers/soc/qcom/qmi_interface.c`) implemented over QRTR sockets, plus QRTR and Qualcomm RMNET networking support. The vendor image packages the corresponding QRTR/QMI/RMNET modules. The user's exact 7.1.3 source archive is a separate release asset; its contents have not yet been extracted in this audit. Therefore, the absence of a `/dev/qmi` character-device driver has **not** been conclusively proven for that exact archive.
 
-The kernel source tree search did not find a driver implementing the `/dev/qmi` character device expected by the shipped `libreference-ril.so`. The in-tree QMI core uses the QRTR transport; it is not interchangeable with a QMI character node. Therefore, pairing the shipped reference-RIL with this kernel is currently an unproven and likely broken path unless a separate `/dev/qmi` provider exists elsewhere or is added.
+What is proven is that the shipped `libreference-ril.so` explicitly opens `/dev/qmi`, while the vendor init/configuration also enables QRTR. Those are different interfaces. Until the exact 7.1.3 source archive is inspected for a `/dev/qmi` provider (and the full system image is checked for a matching userspace service), pairing this reference-RIL with the kernel remains unproven. The QMI core over QRTR is not automatically interchangeable with a QMI character node.
 
 ## Better-supported architecture candidate: ModemManager + mm-radio
 
@@ -72,7 +72,7 @@ That is a legacy Qualcomm userspace built around QCRIL/QMUX-era integration. It 
 ## Current decision
 
 1. Do not copy the old QCRIL blobs into the Android 17 mainline vendor.
-2. Do not assume the shipped `libreference-ril.so` works: its `/dev/qmi` expectation has no matching in-tree kernel character driver identified so far.
+2. Do not assume the shipped `libreference-ril.so` works: it expects `/dev/qmi`; the exact 7.1.3 source archive still needs a definitive search for a matching character-device provider.
 3. Continue with a system/system_ext audit to locate any existing ModemManager, libqmi/libqrtr and mm-radio components, and inspect the exact AIDL VINTF/init declarations.
 4. If absent, prepare a controlled build-time integration of the GloDroid-style libqrtr + libqmi + ModemManager + mm-radio stack, then validate MSM8953 QRTR service discovery and modem operation before producing a flashable package.
 5. Do not claim SIM, SMS, voice calls, IMS or mobile data work until each has been demonstrated on device.
