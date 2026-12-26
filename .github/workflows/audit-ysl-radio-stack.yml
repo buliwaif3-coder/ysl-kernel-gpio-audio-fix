@@ -77,9 +77,7 @@ jobs:
           {
             echo "AOSPExt=$(git -C external-aospext rev-parse HEAD)"
             echo "libqrtr=$(git -C external/linux-msm/qrtr rev-parse HEAD)"
-            echo "tqftpserv=$(git -C rev-parse HEAD)"
             echo "rmtfs=$(git -C external/linux-msm/rmtfs rev-parse HEAD)"
-            echo "pd-mapper=$(git -C rev-parse HEAD)"
             echo "libqrtr-glib=$(git -C external/libqrtr-glib rev-parse HEAD)"
             echo "mm-radio=$(git -C hardware/mainline/mm-radio rev-parse HEAD)"
           } > YSL-radio-source-commits.txt
