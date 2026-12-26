@@ -317,3 +317,16 @@ This correction supersedes the previous section's claim that the newer upstream 
 GitHub Actions run #70 (`51990112272`) completed successfully on commit `bf0fb9a33d740eefeab0f6c0caa046e01e7df826`. The workflow checked out the exact pinned AOSPExt revision, applied the QRTR and q6voiced patches, passed the static radio integration audit, passed `sh -n` for the UIM helper, passed `git diff --check` for all checked-out source repositories, and uploaded the preflight report and source-commit list.
 
 This restores a valid **static preflight pass against the pinned AOSPExt checkout**. It is still not an Android/Soong/AOSPExt compilation, not a vendor image build, and not a handset test. Next gate remains a real Android 17 build with this pinned manifest and YSL device target; no flashable ZIP should be made until compile and package integration errors are resolved.
+
+
+## Android 17 target and real source-tree wiring audit (2026-12-26)
+
+The actual device tree was inspected at pinned commit `9841cebbcba93b6188ac2f392d5070c4cdb0d2e1`. The correct Lineage product is `lineage_mi8953_a` (lunch target `lineage_mi8953_a-userdebug`), product device `mi8953_a`. Its device makefile selects `TARGET_RADIO_HAL := mm-radio`; its BoardConfig points to `kernel/mainline/msm8953-mainline` and includes the YSL DTB `qcom/msm8953-xiaomi-ysl`. The target product includes `full_base_telephony.mk`.
+
+A deeper review also reconciled the current branch's RMTFS/QRTR design: the active implementation uses the already-pinned `device/mainline/qcom-common` and `hardware/mainline/qcom` sources for `rmtfs`, `qrtr-cfg`, and the `libqrtr` Soong modules. They are not duplicated as extra local-manifest projects. The local radio manifest therefore correctly contains three additional projects: `libqrtr-glib`, `mm-radio`, and `q6voiced`. The RMTFS init patch is applied to qcom-common's `init/rmtfs.rc`, not to a second standalone RMTFS daemon tree.
+
+The AOSPExt checkout and patcher now use the real manifest path `glodroid/vendor/aospext`, matching `BOARD_*_SRC_DIR` resolution in upstream `meson_cross.mk`. The static audit now checks the actual Lineage product declaration, telephony product inheritance, mm-radio selection, MSM8953 kernel source, and YSL DTB inclusion.
+
+A previous temporary change that re-added separate QRTR/RMTFS manifest projects was reverted; it duplicated modules already provided by the pinned qcom-common/qcom repositories. The current local manifest has three extra projects, as expected by the audit.
+
+**Build status remains unchanged:** static integration checks only; no complete Android 17 build, vendor image, or handset test has been performed. The confirmed build target is `lineage_mi8953_a-userdebug`; next build gate is a real product build with the pinned Lineage 24.0/mainline manifest.
