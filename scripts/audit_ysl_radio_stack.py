@@ -243,6 +243,11 @@ require("if (!v->tx || !pcm_is_ready(v->tx) || pcm_prepare(v->tx))" in q6voiced_
         "q6voiced cleans up failed/partial PCM opens so later call events can retry")
 require("if (v->rx)" in q6voiced_c and "if (v->tx)" in q6voiced_c,
         "q6voiced closes RX and TX handles independently")
+require("bool call_active;" in q6voiced_c and
+        "dbus_connection_read_write(conn, 1000)" in q6voiced_c and
+        "if (v.call_active && (!v.tx || !v.rx))" in q6voiced_c and
+        "q6voiced_open(&v);" in q6voiced_c,
+        "q6voiced retries PCM setup every second for the full active-call lifetime")
 require('name: "q6voiced.rc"' in q6voiced_bp,
         "q6voiced init rc is installed in vendor/etc/init")
 require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
