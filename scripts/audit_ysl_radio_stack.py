@@ -96,6 +96,12 @@ require("write /sys/module/firmware_class/parameters/path /vendor/firmware_mnt" 
 fstab = Path("device/xiaomi/mi89xx-mainline/mi8953_a/fstab/fstab.mi8953_a").read_text()
 require("/dev/block/by-name/modem /vendor/firmware_mnt vfat ro" in fstab,
         "MSM8953 fstab mounts the modem partition read-only at firmware_mnt")
+device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
+module_list = Path("device/xiaomi/mi89xx-mainline/mi8953_a/modprobe/mainline/modules.load.normal").read_text().splitlines()
+for module in ("qrtr_smd", "qrtr", "qmi_helpers", "qcom_q6v5_mss", "rmtfs_mem"):
+    require(module in module_list, f"YSL normal module list includes {module}")
+require("modules.load.normal" in device_init and "trigger start_all_remoteproc" in device_init,
+        "YSL init loads the radio modules before the remoteproc event")
 require("service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" in rmtfs_rc,
         "qcom-common RMTFS uses read-only EFS and remoteproc synchronization")
 require("    disabled" in rmtfs_rc,
