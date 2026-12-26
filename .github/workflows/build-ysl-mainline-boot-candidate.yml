@@ -1,0 +1,79 @@
+name: Build YSL-aware Linux 7.1.3 boot candidates (NO FLASH)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/patch_aosp_lk2nd_ysl.py"
+      - "scripts/combine_ysl_lk2nd_boot.py"
+      - ".github/workflows/build-ysl-mainline-boot-candidate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      LKLE_CFLAGS: -Werror
+    steps:
+      - name: Checkout YSL port scripts
+        uses: actions/checkout@v4
+
+      - name: Checkout exact AOSP LK2nd source used by LineageOS 24
+        uses: actions/checkout@v4
+        with:
+          repository: me-cafebabe-aosp-mainline/android_external_lk2nd
+          ref: a7857f16c4079fd9d7d68c088be03e3be68cf287
+          path: external-lk2nd
+
+      - name: Install LK2nd dependencies
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends device-tree-compiler
+
+      - name: Install ARM cross compiler
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+
+      - name: Apply YSL device-tree and QCDT patch
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_aosp_lk2nd_ysl.py
+          git -C external-lk2nd rev-parse HEAD | tee lk2nd-source-commit.txt
+          grep -n 'msm8953-xiaomi-ysl.dtb' external-lk2nd/lk2nd/device/dts/msm8953/rules.mk
+          test -s external-lk2nd/lk2nd/device/dts/msm8953/msm8953-xiaomi-ysl.dts
+
+      - name: Build exact AOSP LK2nd MSM8953 target
+        working-directory: external-lk2nd
+        run: |
+          set -euo pipefail
+          arm-none-eabi-gcc --version
+          make -j"$(nproc)" TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8953
+          test -s build-lk2nd-msm8953/lk2nd.img
+          stat -c 'lk2nd_bytes=%s' build-lk2nd-msm8953/lk2nd.img
+          test "$(stat -c%s build-lk2nd-msm8953/lk2nd.img)" -le 524288
+
+      - name: Download and verify original paired Linux 7.1.3 boot images
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/boot.img" -o boot.img
+          curl -fL --retry 5 "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/recovery.img" -o recovery.img
+          echo "9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a  boot.img" | sha256sum -c -
+          echo "43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e  recovery.img" | sha256sum -c -
+
+      - name: Combine YSL-aware LK2nd with untouched inner Android boot images
+        run: |
+          set -euo pipefail
+          python3 scripts/combine_ysl_lk2nd_boot.py
+
+      - name: Upload candidate images and verification report (NO FLASH)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-Linux-7.1.3-YSL-aware-boot-candidates-NOT-FLASHED
+          path: |
+            external-lk2nd/build-lk2nd-msm8953/lk2nd.img
+            lk2nd-source-commit.txt
+            YSL-mainline-boot-candidate.img
+            YSL-mainline-recovery-candidate.img
+            YSL-mainline-boot-candidate-audit.txt
+          if-no-files-found: error
+          retention-days: 30
