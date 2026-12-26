@@ -18,16 +18,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y brotli e2fsprogs
-          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.br" -o vendor.new.dat.br
-          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.list" -o vendor.transfer.list
-          sha256sum vendor.new.dat.br vendor.transfer.list
-          brotli -d vendor.new.dat.br -o vendor.new.dat
+          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.new.dat.RR.br" -o vendor.new.dat.RR.br
+          curl -fL "https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/releases/download/lineage-24-kernel-713/vendor.transfer.RR.list" -o vendor.transfer.RR.list
+          sha256sum vendor.new.dat.RR.br vendor.transfer.RR.list
+          brotli -d vendor.new.dat.RR.br -o vendor.new.dat
       - name: Reconstruct and inspect vendor image
         run: |
           echo "---- transfer-list header ----"
-          head -n 12 vendor.transfer.list
+          head -n 12 vendor.transfer.RR.list
           python3 - <<'PY'
-          lines = open("vendor.transfer.list", encoding="utf-8").read().splitlines()
+          lines = open("vendor.transfer.RR.list", encoding="utf-8").read().splitlines()
           version = int(lines[0])
           total_blocks = int(lines[1])
           if version < 2:
