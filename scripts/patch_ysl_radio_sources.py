@@ -79,7 +79,7 @@ generic_start = "    start vendor.modemmanager\n"
 ysl_start = (
     "\n"
     "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0\n"
-    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules rmnet.ko\n"
+    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules rmnet.ko\n"
     "    exec - root -- /vendor/bin/qrtr-cfg 1\n"
     "    start vendor.rmtfs\n"
 )
