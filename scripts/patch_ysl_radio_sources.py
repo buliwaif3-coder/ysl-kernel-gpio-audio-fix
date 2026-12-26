@@ -124,7 +124,19 @@ if "    restart_period 5\n" not in svc_block:
         "    class late_start\n    restart_period 5\n",
         1,
     )
-modem_rc.write_text(modem_data[:svc_start] + svc_block + modem_data[svc_end:])
+if "    disabled\n" not in svc_block:
+    if svc_block.count("    class late_start\n") != 1:
+        raise SystemExit("Cannot disable ModemManager automatic class start")
+    svc_block = svc_block.replace(
+        "    class late_start\n",
+        "    class late_start\n    disabled\n",
+        1,
+    )
+modem_data = modem_data[:svc_start] + svc_block + modem_data[svc_end:]
+uim_trigger = "on property:init.svc.vendor.modem-uim-selection=stopped\\n    start vendor.modemmanager\\n"
+if uim_trigger not in modem_data:
+    modem_data = modem_data.rstrip() + "\\n\\n" + uim_trigger
+modem_rc.write_text(modem_data)
 
 radio_rc = mm_root / "android.hardware.radio.rc"
 write_once(
@@ -156,5 +168,9 @@ if "/data/vendor/readonly/firmware" not in read(rmtfs_rc):
     raise SystemExit("YSL firmware-class path was not installed")
 if "on property:init.svc.vendor.modemmanager=running" not in read(radio_rc):
     raise SystemExit("Radio HAL start ordering was not installed")
+if "on property:init.svc.vendor.modem-uim-selection=stopped" not in read(modem_rc):
+    raise SystemExit("ModemManager is not gated on UIM selection completion")
+if "    disabled\\n" not in read(modem_rc)[read(modem_rc).find("service vendor.modemmanager "):]:
+    raise SystemExit("ModemManager is not disabled until UIM selection completes")
 
 print("Patched YSL modem services: pd-mapper, tqftpserv, rmtfs, ModemManager and AIDL radio HAL")
