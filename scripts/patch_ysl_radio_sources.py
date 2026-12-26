@@ -62,6 +62,18 @@ write_once(
     '    name: "pd-mapper",\n    init_rc: ["pd-mapper.rc"],\n',
     "pd-mapper init_rc property",
 )
+write_once(
+    pd_bp,
+    '        "servreg_loc.c",\n',
+    '        "servreg_loc.c",\n        "lzma_decomp.c",\n',
+    "pd-mapper LZMA source",
+)
+write_once(
+    pd_bp,
+    '    shared_libs: ["libqrtr"],\n',
+    '    shared_libs: ["libqrtr", "liblzma"],\n',
+    "pd-mapper LZMA shared library",
+)
 pd_rc = pd_root / "pd-mapper.rc"
 if pd_rc.exists():
     raise SystemExit(f"Refusing to overwrite existing {pd_rc}")
