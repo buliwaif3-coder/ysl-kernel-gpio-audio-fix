@@ -287,3 +287,19 @@ the need to invent a new YSL modem DTS. The new
 `scripts/audit_ysl_mpss_dtb.py` checks the same properties in both boot and
 recovery candidates in CI. This is structural evidence only; it does not prove
 that firmware loads or the modem registers on the network.
+
+
+## AOSPExt build-contract correction (2026-12-26)
+
+A deeper comparison against the actual upstream `GloDroid/aospext` makefiles found that the earlier static preflight had not validated the build-system contract. The original radio patch used the nonexistent `MESON_GEN_PKGCONFIGS` variable and a nonexistent `meson_cross.mk` include. Upstream uses `AOSPEXT_GEN_PKGCONFIGS` and `aospext_cross_compile.mk`. ModemManager also derives GLib and libqmi pkg-config versions dynamically, rather than using the hard-coded versions assumed by the earlier patch.
+
+The radio branch has now been corrected:
+
+- libqmi and ModemManager QRTR dependencies use the actual AOSPExt variables and cross-build include.
+- ModemManager preserves upstream `$(GLIB_VERSION)` and `$(LIBQMI_VERSION)` references while adding `qrtr-glib:1.5.0`.
+- The q6voiced Meson recipe now follows the same AOSPExt build contract and declares its Meson build system explicitly.
+- The static audit now rejects the unsupported variable/include names and checks the q6voiced recipe against the upstream pipeline.
+
+The exact replacement anchors were checked against the current upstream `GloDroid/aospext` `meson_libqmi.mk`, `meson_modemmanager.mk`, and `Android.mk`; each expected source line matched exactly once. The correction commits are `6d0afa4`, `3eb6355`, and `243043f`.
+
+**Verification status:** source-anchor compatibility has been checked, but the updated GitHub Actions preflight has not yet been observed running on these commits. No AOSPExt/Soong build or device test has occurred. Do not proceed to flashing on the basis of this correction alone.
