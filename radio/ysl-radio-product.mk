@@ -7,6 +7,8 @@ PRODUCT_PACKAGES += \
     libtinyalsa \
     q6voiced \
     q6voiced.rc \
+    msm-modem-uim-selection \
+    msm-modem-uim-selection.rc \
     libqrtr-glib \
     pd-mapper \
     rmtfs \
