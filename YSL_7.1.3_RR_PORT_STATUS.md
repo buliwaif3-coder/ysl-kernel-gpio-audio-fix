@@ -1,4 +1,6 @@
-# YSL Linux 7.1.3 on RR Android 17 / 4.19 vendor — port status
+# Historical audit: YSL Linux 7.1.3 on RR Android 17 / 4.19 vendor
+
+> **Retired target (2026-12-26).** The RR + vendor 4.19 route is no longer the project direction. Keep this file as historical evidence only. The active mainline plan is in [YSL_MAINLINE_713_PLATFORM_STATUS.md](YSL_MAINLINE_713_PLATFORM_STATUS.md). Do not use the RR-specific ABI gates to build the mainline kernel.
 
 ## Safety state
 
@@ -18,9 +20,11 @@
 
 The release assets `boot.img` (SHA-256 `9409db3dbfa8649eaa27741f6d2ee2dba0aa5b1d66b19f7dfdfdd1eb03a76b8a`) and `recovery.img` (SHA-256 `43c735fdd58d6ac8964da548453106b8e12419fc1d3ee00ac651bc619c8b034e`) were inspected separately from the RR port target.
 
-Both contain the same 353,336-byte kernel payload, and its strings identify `lk2nd-msm8953` / `lk2nd_init()`. No `Linux version 7.1.3` identity was found in either extracted kernel payload. The adjacent legacy boot-image DTB was initially mislabelled as a ramdisk by the audit parser; the parser has now been corrected to distinguish legacy v0-v2 fields from v3-v4 headers and to extract kernel, ramdisk, second stage and DTB at their correct offsets.
+Both contain the same 353,336-byte LK2nd payload in the Android header's kernel field. The header DTB is 8,192-byte QCDT data. The earlier audit stopped at those header fields and missed an appended gzip payload at offset 526,336.
 
-**Conclusion:** these paired LineageOS release images are lk2nd-stage images, not a Linux 7.1.3 kernel boot image. Seeing `lk2nd-msm8953` on screen after using one of these images is therefore expected and does not prove that Linux 7.1.3 itself started. This finding does not by itself identify the contents of any separately repacked `YSL-Linux-7.1.3-YSL-Radio-FIXED.zip`; that ZIP must be inspected independently before attributing its boot failure.
+The appended gzip stream decompresses to 35,199,488 bytes and contains an ARM64 Linux Image with version `7.1.3-msm8953+`. The same appended Linux payload is present in recovery. The header QCDT strings include `msm8953-motorola-potter`; YSL DTB handoff still requires proof.
+
+**Corrected conclusion:** the release images are chained LK2nd + Linux 7.1.3 images. Seeing `lk2nd-msm8953` on screen proves only that the first-stage LK2nd ran; it does not prove that Linux started. The earlier statement that these images do not contain Linux 7.1.3 was wrong. Do not flash the release boot image alone until the exact YSL DTB handoff is established.
 
 ## Corrected configuration and device-tree items
 
@@ -103,3 +107,8 @@ The exact-source audit workflow completed successfully and uploaded `YSL-7.1.3-e
 The exact LineageOS 24 system payload was reconstructed and audited successfully (GitHub Actions run 51977720172). It is Android 17 / SDK 37 / arm64. No system-side RIL, radio HAL service, QCRIL, ModemManager, libqmi/libqrtr, mm-radio, qmicli, qmi-proxy or D-Bus modem integration was found. Android framework compatibility matrices request the radio HAL families, but the extracted system manifest does not declare a radio provider; the audited vendor VINTF also has no radio HAL declaration.
 
 This closes the earlier system/system_ext inventory gap. The candidate QRTR-native stack is absent from both audited partitions and must be integrated as a coordinated system-side userspace/HAL change, not enabled by a property. Required work includes libqrtr + libqmi + ModemManager + mm-radio AIDL, init/VINTF/SELinux/product integration, and MSM8953 modem discovery tests. No kernel compile, flashable ZIP or device write has been performed. Golden 4.19 and the working RR installation remain untouched.
+
+
+## Project pivot (2026-12-26)
+
+The paired LineageOS 24 mainline vendor is now the target platform, not RR's proprietary vendor 4.19. The mainline vendor's modules use `7.1.3-msm8953+`, and its init/module list enables QRTR/QMI and MSM8953 remoteproc. The old RR-specific Kconfig gates (ION/KGSL/MSM_CAMERA/FB_MSM) are not requirements for this mainline vendor. See `YSL_MAINLINE_713_PLATFORM_STATUS.md` for the verified boot-chain, APEX, module and RIL findings.
