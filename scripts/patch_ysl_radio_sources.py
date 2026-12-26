@@ -260,6 +260,14 @@ else:
     manager_data = manager_data.replace(old_binding, new_binding, 1)
 manager_rs.write_text(manager_data)
 
+voice_rs = mm_root / "src/radio/radio_voice.rs"
+write_once(
+    voice_rs,
+    "        shared.voice_proxy = None;\n        Ok(())",
+    "        shared.voice_proxy = None;\n        shared.calls.clear();\n        Ok(())",
+    "clear stale calls when a modem frontend is unbound",
+)
+
 
 # This target exposes one physical modem through slot1. Upstream main.rs
 # registers slot1 and slot2 by default, but slot2 is absent from this target's
