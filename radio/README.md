@@ -108,3 +108,20 @@ image or radio daemon has been built/tested on YSL. SIM detection, SMS, mobile
 data, incoming/outgoing calls, and call audio are not claimed to work yet.
 SELinux policy, the YSL EFS partition mapping, modem firmware paths, and
 voice PCM routing still require device-level verification.
+
+
+### rmnet module-load correction (2026-12-26)
+
+The YSL-only init action must load `rmnet.ko` using the upstream
+`vendor_modprobe` SELinux domain and the explicit vendor module directory:
+
+```rc
+exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules rmnet.ko
+exec - root -- /vendor/bin/qrtr-cfg 1
+start vendor.rmtfs
+```
+
+This matches the pinned qcom-common modem action's module-loading contract.
+A previous root-domain invocation without `-d /vendor/lib/modules` was
+incorrect and is no longer generated. The preflight now checks the exact
+command, not merely the presence of the word `modprobe`.
