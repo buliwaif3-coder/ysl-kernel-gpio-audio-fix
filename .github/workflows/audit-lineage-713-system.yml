@@ -74,7 +74,11 @@ jobs:
                 echo "===== $f ====="
                 strings -a "$f" 2>/dev/null | grep -Ei 'v4l2|libcamera|camera.provider|composer|minigbm|alsa|ucm' | head -80 || true
               }
-            done
+            done || true
+            echo "=== Radio service and RIL implementation candidates ==="
+            find system_extract -type f | grep -Ei '/(rild|radio|reference-ril|libreference-ril|android.hardware.radio|qcril|libqmi|qmux|qrtr|rmnet|modem)' | sort | head -500 || true
+            echo "=== Radio init and VINTF declarations ==="
+            grep -RInaE 'rild|reference-ril|android.hardware.radio|vendor.qti.hardware.radio|qmi|qrtr|rmnet|modem' system_extract --include='*.rc' --include='*.xml' --include='*.prop' 2>/dev/null | head -500 || true
           } | tee audit/lineage-system-hal-vintf-audit.txt
       - name: Upload compact system HAL and VINTF audit
         uses: actions/upload-artifact@v4
