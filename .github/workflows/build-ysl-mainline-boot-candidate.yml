@@ -6,6 +6,7 @@ on:
     paths:
       - "scripts/patch_aosp_lk2nd_ysl.py"
       - "scripts/combine_ysl_lk2nd_boot.py"
+      - "scripts/audit_ysl_mpss_dtb.py"
       - "scripts/make_ysl_twrp_zips.py"
       - ".github/workflows/build-ysl-mainline-boot-candidate.yml"
 
@@ -66,6 +67,12 @@ jobs:
           set -euo pipefail
           python3 scripts/combine_ysl_lk2nd_boot.py
 
+      - name: Audit the exact inner YSL DTB and MPSS/RMTFS reservations
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/audit_ysl_mpss_dtb.py
+          python3 scripts/audit_ysl_mpss_dtb.py YSL-mainline-boot-candidate.img YSL-mainline-recovery-candidate.img | tee YSL-MPSS-DTB-audit.txt
+
       - name: Create backed-up TWRP test and restore ZIPs
         run: |
           set -euo pipefail
@@ -82,6 +89,7 @@ jobs:
             YSL-mainline-boot-candidate.img
             YSL-mainline-recovery-candidate.img
             YSL-mainline-boot-candidate-audit.txt
+            YSL-MPSS-DTB-audit.txt
             YSL-Linux-7.1.3-LK2nd-YSL-QCDT-FIX-TWRP-TEST.zip
             YSL-RESTORE-ORIGINAL-BOOT-TWRP.zip
           if-no-files-found: error
