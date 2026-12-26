@@ -129,9 +129,13 @@ The radio source integration now includes:
 
 These are source-level integration changes and static preflight checks only.
 No complete Android vendor image or radio daemon has been built or tested.
-The radio preflight workflow
-[51991187901](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51991187901)
+The latest radio preflight workflow
+[51992981909](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992981909)
 passed and produced `STATUS=PATCHED_AND_STATICALLY_VERIFIED_NOT_BUILT_OR_DEVICE_TESTED`.
+It checks qcom-common RMTFS `-r -s`, the YSL EFS by-name symlinks, the
+QRTR/QMI/MPSS/RMTFS module load list, rmnet loading through
+`vendor_modprobe`, QRTR-enabled `qmicli-ysl`, UIM selection, and the
+ModemManager/AIDL HAL startup order.
 
 ## Work order
 
