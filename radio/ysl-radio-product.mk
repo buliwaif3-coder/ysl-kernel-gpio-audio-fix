@@ -5,7 +5,6 @@
 PRODUCT_PACKAGES += \
     libqrtr \
     libqrtr-glib \
-    liblzma \
     pd-mapper \
     rmtfs \
     tqftpserv \
