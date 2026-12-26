@@ -173,7 +173,7 @@ GitHub Actions run [51983937083](https://github.com/buliwaif3-coder/ysl-kernel-g
 - The test ZIP asserts YSL, backs up the full 64 MiB boot partition to `/sdcard/ysl-original-boot.img` (preserving an existing correctly sized backup), writes only `boot`, and verifies readback SHA-256.
 - The restore ZIP writes that saved 64 MiB backup back to `boot` and verifies readback. Neither ZIP writes `recovery`, `system`, `vendor`, `modem`, or EFS partitions.
 
-Both ZIPs passed shell syntax checks and archive inspection. They are **not device-tested**. The boot ZIP addresses only LK2nd YSL board detection; the missing `pd-mapper`, `tqftpserv`, and `rmtfs` userspace services remain a separate radio/telephony task.
+Both ZIPs passed shell syntax checks and archive inspection. They are **not device-tested**. The boot ZIP addresses only LK2nd YSL board detection; it does not install or modify the Android modem userspace stack.
 
 
 ## Mainline modem/call-audio integration update (2026-12-26)
@@ -197,11 +197,11 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
   selector that probes `qrtr://0`, selects the first present USIM application,
   and gates ModemManager startup until the selector exits. It is source-audited
   but not yet tested against YSL modem firmware.
-- `pd-mapper` now reads plain `.jsn` service-registry maps only. The
-  Android platform module named `liblzma` is the 7-Zip SDK API, not the XZ
-  Utils API required by upstream `lzma_decomp.c`; using it would be a
-  link/API error. Compressed `.jsn.xz` maps remain unsupported until a
-  compatible XZ decoder is added.
+- The MSM8953-specific init override sets
+  `ro.vendor.qcom.soc.enable_modem_services=0` to suppress the generic
+  GloDroid startup of `pd-mapper` and `tqftpserv`. The YSL init fragment
+  configures QRTR and starts only RMTFS, matching the MSM8953 reference package.
+  This decision is source-based and still needs device validation.
 
 The radio branch has static preflight coverage only. No full Android image,
 radio daemon, SIM, SMS, data session, or voice call has been built/tested on
