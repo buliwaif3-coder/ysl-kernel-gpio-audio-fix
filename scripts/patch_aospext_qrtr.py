@@ -86,3 +86,24 @@ if q6voiced_recipe.exists() and q6voiced_recipe.read_text() != recipe:
 if not q6voiced_recipe.exists():
     q6voiced_recipe.write_text(recipe)
 print("AOSPExt includes the YSL Q6DSP voice-call helper recipe")
+
+q6voiced_source = Path("external/q6voiced")
+if not q6voiced_source.is_dir():
+    raise SystemExit("Pinned external/q6voiced checkout is missing")
+meson_build = q6voiced_source / "meson.build"
+meson_text = """project('q6voiced', 'c', version: '1.0.0',
+        default_options: ['c_std=c11', 'warning_level=2'])
+
+dbus_dep = dependency('dbus-1')
+tinyalsa_dep = dependency('tinyalsa')
+
+executable('q6voiced',
+    'src/q6voiced.c',
+    dependencies: [dbus_dep, tinyalsa_dep],
+    install: true,
+)
+"""
+if meson_build.exists() and meson_build.read_text() != meson_text:
+    raise SystemExit("Refusing to overwrite unexpected external/q6voiced/meson.build")
+if not meson_build.exists():
+    meson_build.write_text(meson_text)
