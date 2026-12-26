@@ -61,6 +61,12 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
+          repository: alexander-pav/q6voiced
+          ref: f5c6628781a73da4b053bff66aaf4b51834fea0b
+          path: external/q6voiced
+
+      - uses: actions/checkout@v4
+        with:
           repository: me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio
           ref: b432d06d718c2a441465eb6f42299f9773c16a75
           path: hardware/mainline/mm-radio
