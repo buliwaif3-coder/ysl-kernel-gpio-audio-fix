@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
+import shutil
 from pathlib import Path
 
+repo_root = Path(".")
+device_root = Path("device/xiaomi/mi89xx-mainline/mi8953_a")
 qcom_common_root = Path("device/mainline/qcom-common")
-device_root = Path("device/xiaomi/mi89xx-mainline")
 mm_root = Path("hardware/mainline/mm-radio")
 
 
@@ -20,8 +22,45 @@ def write_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(data.replace(old, new, 1))
 
 
-# Use the qcom-common RMTFS daemon and its tested -r/-s options. Add the YSL
-# modem partition mount as the firmware-class root before remoteproc starts.
+def insert_after_once(path: Path, marker: str, addition: str, label: str) -> None:
+    data = read(path)
+    if addition in data:
+        return
+    if data.count(marker) != 1:
+        raise SystemExit(f"{label}: expected one insertion point in {path}")
+    path.write_text(data.replace(marker, marker + addition, 1))
+
+
+# Install the radio fragments into the real MSM8953 device tree and wire them
+# into its normal BoardConfig/product build.
+shutil.copy2(repo_root / "radio/ysl-radio-board.mk", device_root / "ysl-radio-board.mk")
+shutil.copy2(repo_root / "radio/ysl-radio-product.mk", device_root / "ysl-radio-product.mk")
+for folder in ("uim", "q6voiced"):
+    shutil.copytree(
+        repo_root / "radio" / folder,
+        device_root / "radio" / folder,
+        dirs_exist_ok=True,
+    )
+
+board_config = device_root / "BoardConfig.mk"
+insert_after_once(
+    board_config,
+    "include device/xiaomi/mi89xx-mainline/BoardConfig.mk\n",
+    "include $(DEVICE_PATH)/mi8953_a/ysl-radio-board.mk\n",
+    "include YSL AOSPExt BoardConfig fragment",
+)
+
+device_mk = device_root / "device.mk"
+insert_after_once(
+    device_mk,
+    "$(call inherit-product, device/xiaomi/mi89xx-mainline/device.mk)\n",
+    "$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)\n",
+    "include YSL radio product packages",
+)
+
+
+# Use the base mainline qcom-common RMTFS binary and its -r/-s flags. Set the
+# firmware-class root to the YSL modem partition mount before remoteproc runs.
 rmtfs_rc = qcom_common_root / "init/rmtfs.rc"
 rmtfs_data = read(rmtfs_rc)
 firmware_action = (
@@ -29,11 +68,13 @@ firmware_action = (
     "    write /sys/module/firmware_class/parameters/path /vendor/firmware_mnt\n"
 )
 if firmware_action not in rmtfs_data:
+    if "/sys/module/firmware_class/parameters/path" in rmtfs_data:
+        raise SystemExit("qcom-common RMTFS rc already has a different firmware-class path")
     rmtfs_rc.write_text(firmware_action + "\n" + rmtfs_data)
 
 
 # Start RMTFS after vendor modules are loaded but before remoteproc is triggered.
-device_init = device_root / "mi8953_a/init/init.mi8953_a.rc"
+device_init = device_root / "init/init.mi8953_a.rc"
 write_once(
     device_init,
     "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n    trigger start_all_remoteproc\n",
@@ -110,6 +151,16 @@ rmtfs_start_index = device_init_data.find("    start vendor.rmtfs")
 remoteproc_start_index = device_init_data.find("    trigger start_all_remoteproc")
 if rmtfs_start_index < 0 or remoteproc_start_index < 0 or rmtfs_start_index > remoteproc_start_index:
     raise SystemExit("RMTFS must start before the MSM8953 remoteproc trigger")
+
+if "include $(DEVICE_PATH)/mi8953_a/ysl-radio-board.mk" not in read(board_config):
+    raise SystemExit("YSL BoardConfig fragment was not included")
+if "$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)" not in read(device_mk):
+    raise SystemExit("YSL radio product fragment was not included")
+if not (device_root / "radio/uim/msm-modem-uim-selection.sh").is_file():
+    raise SystemExit("YSL UIM helper was not copied into the device tree")
+if not (device_root / "radio/q6voiced/q6voiced.rc").is_file():
+    raise SystemExit("YSL q6voiced init rc was not copied into the device tree")
+
 if "on property:init.svc.vendor.modem-uim-selection=stopped" not in read(modem_rc):
     raise SystemExit("ModemManager is not gated on UIM selection completion")
 if "    disabled\n" not in read(modem_rc)[read(modem_rc).find("service vendor.modemmanager "):]:
@@ -117,4 +168,4 @@ if "    disabled\n" not in read(modem_rc)[read(modem_rc).find("service vendor.mo
 if "on property:init.svc.vendor.modemmanager=running" not in read(radio_rc):
     raise SystemExit("Radio HAL start ordering was not installed")
 
-print("Patched qcom-common RMTFS, MSM8953 init ordering, UIM-gated ModemManager and AIDL radio HAL")
+print("Patched qcom-common RMTFS, MSM8953 init ordering, device integration, UIM-gated ModemManager and AIDL radio HAL")
