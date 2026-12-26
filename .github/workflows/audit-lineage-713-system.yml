@@ -38,9 +38,9 @@ jobs:
           if file system_lineage.img | grep -qi 'EROFS'; then
             fsck.erofs --extract=system_extract system_lineage.img
             echo EROFS > system-fs-type.txt
-          elif file system_lineage.img | grep -qi 'ext4'; then
+          elif file system_lineage.img | grep -qiE 'ext[234]'; then
             debugfs -R "rdump / system_extract" system_lineage.img >/tmp/system-rdump.log 2>&1
-            echo ext4 > system-fs-type.txt
+            echo ext-family > system-fs-type.txt
           else
             echo "Unsupported system filesystem"
             exit 1
