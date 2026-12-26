@@ -32,7 +32,9 @@ Therefore, seeing `lk2nd-msm8953 next-7dc1bdb6` is evidence that the first-stage
 
 This is a strong candidate boot blocker if LK2nd relies on this embedded QCDT table. The primary bootloader may still pass an external DTB, so the runtime handoff path must be confirmed before calling this the proven root cause. A separate CI workflow has now built the pinned LK2nd source successfully: the new image has 50 QCDT records and a YSL entry `soc=0x125/platform=0x8/board=0`, with the `xiaomi,ysl` compatible string. Diagnostic artifact SHA-256: `b8333a2a06bcf3a86d46a165b83f7241ef8825cab983ea7561a1e5bd91438219` (321,552 bytes). This artifact is **only the LK2nd stage**; it does not contain the Linux 7.1.3 kernel and is not a flashable ZIP.
 
-There is also an installation-layout mismatch to resolve: the LK2nd source README says the real Android boot image lives at a 1 MiB offset in the boot partition and is loaded by LK2nd. The release OTA updater instead writes its 17 MiB combined LK2nd+Linux image directly to the start of `/dev/block/by-name/boot`. We must understand the release's custom appended-kernel handoff before combining the new YSL-aware LK2nd with the Linux payload. Do not flash either image yet or treat the LK2nd banner as a successful Linux boot.
+The inner Android boot image is at the documented **512 KiB** offset (not 1 MiB). The updated parser found headers at offsets 0 and 524,288; the hit at 269,920 is an incidental string inside the LK2nd binary. The inner header is Android boot v2 and contains a 14,274,876-byte gzip kernel, a 1,787,041-byte ramdisk, and a 589,476-byte DTB payload. That inner DTB contains `xiaomi,ysl`, and the inner kernel decompresses to Linux `7.1.3-msm8953+`.
+
+This confirms the important split: the **inner Linux boot image is YSL-specific**, but the **outer LK2nd QCDT is not**. The release image is correctly laid out as LK2nd at offset 0 plus the second Android boot image at 512 KiB. The intended fix is to rebuild only the outer LK2nd stage with the missing YSL QCDT record, then preserve the inner boot image byte-for-byte. A CI workflow now does exactly that as a candidate build; it is not flashed or device-tested yet.
 
 ## Matching kernel and vendor ABI
 
@@ -138,3 +140,12 @@ No daemon packages have been copied into the Android tree or built yet.
 - `Build YSL-aware LK2nd diagnostic (NO FLASH)` passed using `msm8953-mainline/lk2nd` commit `97e15454b9aac5b48ba8bc106db66035c14106c9`. The resulting QCDT table contains the YSL record and 50 total records. [GitHub Actions run](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51980858807).
 - `Audit YSL mainline LK2nd to Linux 7.1.3 handoff (NO FLASH)` passed and extracted the exact embedded kernel config (224,722 bytes; SHA-256 `8aafa7fd6463b9804b7efc2eb24bd5a5c8d0b873f6434566701ea48633b2dbed`). It confirms `CONFIG_QCOM_PD_MAPPER` is not set, while QRTR/QMI/RMTFS/PDR helper modules are enabled. [GitHub Actions run](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51981473629).
 - Both workflows are diagnostic only. No image has been flashed and no device test has been performed.
+
+
+## Exact AOSP LK2nd source mismatch (2026-12-26)
+
+The actual LineageOS 24 build dependency is `me-cafebabe-aosp-mainline/android_external_lk2nd`, branch `lineage-24.0`, commit `a7857f16c4079fd9d7d68c088be03e3be68cf287`. Its `lk2nd/device/dts/msm8953/rules.mk` includes Xiaomi Daisy/Markw/Oxygen/Uter/Vince in ADTBS, but its QCDTBS contains only Motorola Potter and Samsung J8. It has no `msm8953-xiaomi-ysl.dts`, despite the device documentation listing YSL as supported.
+
+This matches the shipped outer QCDT exactly: the LK2nd QCDT has only Potter/Samsung records. The inner boot v2 DTB already contains YSL. The new patch script `scripts/patch_aosp_lk2nd_ysl.py` adds a YSL board DTS with MSM8953 ID 293 / board ID 8, all three YSL panel variants, and adds the DTB to both ADTBS and QCDTBS.
+
+The new workflow `build-ysl-mainline-boot-candidate.yml` checks out that exact AOSP LK2nd source, applies the patch, builds `lk2nd-msm8953`, verifies the YSL QCDT record, then combines the new first stage with the original 512 KiB second-stage boot/recovery images. It verifies the inner Linux kernel and YSL DTB and confirms the inner bytes are unchanged. No direct write access to the external `android_external_lk2nd` repository was available, so the patch is applied reproducibly in CI rather than pushed into that source repository.
