@@ -76,9 +76,11 @@ postmarketOS device package uses `q6voiced` with card 0/device 4. The daemon
 listens for ModemManager call-state signals and opens/closes the Q6 voice PCM
 streams. The Android integration pins the MIT-licensed
 `alexander-pav/q6voiced` fork, builds it through AOSPExt/Meson against D-Bus
-and tinyalsa, and starts it after the system D-Bus socket is ready. PCM
-card/device `0,4` is a source-backed starting value, not yet confirmed on
-the YSL phone.
+and tinyalsa, and starts it after the system D-Bus socket is ready. The YSL
+patch tracks active-call state and retries PCM setup once per second while a
+call remains active if the initial open fails; call end closes both streams.
+PCM card/device `0,4` is a source-backed starting value, not yet confirmed
+on the YSL phone.
 
 ## Legacy 4.19 vendor branch (diagnostic only)
 
