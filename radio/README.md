@@ -91,12 +91,13 @@ GLib, libgudev, libqmi, and ModemManager.
 
 1. Apply `scripts/patch_aospext_qrtr.py` to the pinned AOSPExt checkout. It
    enables QRTR in libqmi/ModemManager and adds the q6voiced Meson recipe.
-2. Apply `scripts/patch_ysl_radio_sources.py` to RMTFS, the shared
+2. Apply `scripts/patch_ysl_radio_sources.py` to qcom-common, the shared
    `mi89xx-mainline` device tree, and mm-radio. It sets the YSL
-   firmware-class path, starts RMTFS before the MSM8953 remoteproc trigger,
-   gates ModemManager on UIM selection, gates the AIDL HAL on ModemManager,
-   copies the board/product fragments and Android.bp packages into the
-   `mi8953_a` device tree, and wires them into BoardConfig/device.mk.
+   firmware-class path, adds a YSL-only post-remoteproc action to load rmnet,
+   configure QRTR and start RMTFS, gates ModemManager on UIM selection, gates
+   the AIDL HAL on ModemManager, copies the board/product fragments and
+   Android.bp packages into the `mi8953_a` device tree, and wires them into
+   BoardConfig/device.mk.
 3. Build the Android vendor image; validate SELinux labels, EFS partition
    names, QRTR endpoint discovery, UIM selection, ALSA card/device, and
    actual calls/SMS/data on the phone.
@@ -116,7 +117,7 @@ The YSL-only init action must load `rmnet.ko` using the upstream
 `vendor_modprobe` SELinux domain and the explicit vendor module directory:
 
 ```rc
-exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules rmnet.ko
+exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules rmnet.ko
 exec - root -- /vendor/bin/qrtr-cfg 1
 start vendor.rmtfs
 ```
