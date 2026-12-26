@@ -79,6 +79,15 @@ jobs:
             find system_extract -type f | grep -Ei '/(rild|radio|reference-ril|libreference-ril|android.hardware.radio|qcril|libqmi|qmux|qrtr|rmnet|modem)' | sort | head -500 || true
             echo "=== Radio init and VINTF declarations ==="
             grep -RInaE 'rild|reference-ril|android.hardware.radio|vendor.qti.hardware.radio|qmi|qrtr|rmnet|modem' system_extract --include='*.rc' --include='*.xml' --include='*.prop' 2>/dev/null | head -500 || true
+            echo "=== Radio stack package and binary candidates ==="
+            find system_extract -type f | grep -Ei '/(ModemManager|mmcli|qmicli|qmi-proxy|libqmi|libqrtr|mm-radio|android\.hardware\.mm-radio|dbus-daemon|rild|libreference-ril|libril)' | sort | head -500 || true
+            echo "=== Radio stack binary strings ==="
+            find system_extract -type f \( -path '*/bin/*' -o -path '*/bin/hw/*' -o -path '*/lib/*' -o -path '*/lib64/*' \) -print0 | while IFS= read -r -d '' f; do
+              strings -a "$f" 2>/dev/null | grep -qiE 'org\.freedesktop\.ModemManager1|android\.hardware\.radio\.(config|data|messaging|modem|network|sim|voice)|/dev/qmi|QRTR|libqmi-glib|libqrtr-glib' && {
+                echo "===== $f ====="
+                strings -a "$f" 2>/dev/null | grep -Ei 'org\.freedesktop\.ModemManager1|android\.hardware\.radio\.(config|data|messaging|modem|network|sim|voice)|/dev/qmi|QRTR|libqmi-glib|libqrtr-glib' | head -80 || true
+              }
+            done || true
           } | tee audit/lineage-system-hal-vintf-audit.txt
       - name: Upload compact system HAL and VINTF audit
         uses: actions/upload-artifact@v4
