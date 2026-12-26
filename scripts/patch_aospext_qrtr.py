@@ -21,7 +21,7 @@ replace_once(
 )
 replace_once(
     libqmi,
-    "AOSPEXT_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1",
+    "MESON_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1",
     "AOSPEXT_GEN_PKGCONFIGS := glib-2.0:2.75.1 gio-2.0:2.75.1 gio-unix-2.0:2.75.1 gobject-2.0:2.75.1 qrtr-glib:1.5.0",
     "libqmi pkg-config dependency",
 )
@@ -60,21 +60,24 @@ if include_line not in android_data:
 q6voiced_recipe = root / "meson_q6voiced.mk"
 recipe = """# YSL/MSM8953 Q6DSP voice-call PCM activation helper.
 AOSPEXT_PROJECT_NAME := Q6VOICED
-AOSPEXT_BUILD_SYSTEM := meson
+
 
 ifneq ($(filter true, $(BOARD_BUILD_AOSPEXT_Q6VOICED)),)
 
 LOCAL_PATH := $(call my-dir)
-include $(LOCAL_PATH)/aospext_cleanup.mk
+include $(CLEAR_VARS)
 
 LOCAL_SHARED_LIBRARIES := libc libdbus-1 libtinyalsa
-AOSPEXT_GEN_PKGCONFIGS := dbus-1 tinyalsa
+MESON_GEN_PKGCONFIGS := dbus-1 tinyalsa
 
 AOSPEXT_GEN_TARGETS := \\
     bin:q6voiced::q6voiced:
 
 LOCAL_MULTILIB := first
-include $(LOCAL_PATH)/aospext_cross_compile.mk
+include $(LOCAL_PATH)/meson_cross.mk
+AOSPEXT_TARGETS_DEP:=$(MESON_GEN_FILES_TARGET)
+AOSPEXT_PROJECT_INSTALL_DIR:=$(dir $(AOSPEXT_TARGETS_DEP))/install
+AOSPEXT_PROJECT_OUT_INCLUDE_DIR:=
 include $(LOCAL_PATH)/aospext_gen_targets.mk
 
 endif # BOARD_BUILD_AOSPEXT_Q6VOICED
