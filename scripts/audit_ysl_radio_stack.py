@@ -240,7 +240,7 @@ require("shared.voice_proxy = None;" in voice_rs and
         "mm-radio drops stale call objects when a modem is unbound or a partial bind is rolled back")
 for frontend in ("data", "messaging", "modem", "network", "sim", "voice"):
     frontend_rs = (mm_root / "src/radio" / f"radio_{frontend}.rs").read_text()
-    unbind_body = frontend_rs.split("fn unbind(", 1)[1].split("\\n    }", 1)[0]
+    unbind_body = frontend_rs.split("fn unbind(", 1)[1].split("\n    }", 1)[0]
     require("modem_bound = false" in unbind_body and "modem_proxy = None" in unbind_body,
             f"mm-radio {frontend} unbind clears its modem binding state")
 require('IRadioSim/slot1' in radio_rc and
