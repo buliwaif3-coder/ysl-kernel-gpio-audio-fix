@@ -1,0 +1,10 @@
+# MSM8953-specific modem setup.
+# Do not use the generic GloDroid pd-mapper/tqftpserv startup path here.
+on boot && property:ro.vendor.qcom.soc.enable_modem_services=0
+    exec - root -- /vendor/bin/qrtr-cfg 1
+    mkdir /data/vendor/readonly 0775 root radio
+    mkdir /data/vendor/readonly/firmware 0775 root radio
+    mkdir /data/vendor/readonly/firmware/image 0775 root radio
+    mkdir /data/vendor/readwrite 0775 root radio
+    write /sys/class/firmware/timeout 1
+    start vendor.rmtfs
