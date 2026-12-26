@@ -30,5 +30,5 @@ PRODUCT_PACKAGES += \
     libmm-glib
 
 # Override the generic GloDroid modem service switch for MSM8953. The YSL
-# init fragment starts only QRTR configuration and RMTFS (no pd-mapper/tqftpserv).
+# YSL init fragment starts QRTR configuration and RMTFS.
 PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0
