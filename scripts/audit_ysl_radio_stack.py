@@ -95,11 +95,18 @@ require("service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" 
 require("    disabled" in rmtfs_rc,
         "qcom-common RMTFS remains disabled for explicit pre-remoteproc start")
 
-device_init = Path("device/xiaomi/mi89xx-mainline/mi8953_a/init/init.mi8953_a.rc").read_text()
-require("qrtr-cfg 1" in device_init and "start vendor.rmtfs" in device_init,
-        "YSL init configures QRTR and starts RMTFS")
-require(device_init.find("start vendor.rmtfs") < device_init.find("trigger start_all_remoteproc"),
-        "RMTFS starts before MSM8953 remoteproc")
+mainline_rc = Path("device/mainline/qcom-common/init/init.mainline.qcom.rc").read_text()
+require("on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0" in mainline_rc,
+        "YSL-only modem action runs after the common remoteproc sequence")
+ysl_action = mainline_rc.split(
+    "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0", 1
+)[1].split("\\non ", 1)[0]
+require("modprobe rmnet.ko" in ysl_action and "qrtr-cfg 1" in ysl_action and
+        "start vendor.rmtfs" in ysl_action,
+        "YSL action loads rmnet, configures QRTR and starts RMTFS")
+require("start vendor.pd-mapper" not in ysl_action and
+        "start vendor.tqftpserv" not in ysl_action,
+        "YSL action skips generic PDR/TFTP services")
 require("ro.vendor.qcom.soc.enable_modem_services=0" in product and
         "vendor.qcom.soc.enable_modem_services=0" in product,
         "generic qcom-common modem start triggers are disabled for MSM8953")
