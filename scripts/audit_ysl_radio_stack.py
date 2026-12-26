@@ -10,14 +10,15 @@ def require(condition, message):
 
 manifest = ET.parse("radio/ysl-radio-manifest.xml").getroot()
 projects = manifest.findall("project")
-require(len(projects) == 6, "radio local manifest has six pinned source projects")
+require(len(projects) == 7, "radio local manifest has seven pinned source projects")
 for project in projects:
     require(bool(re.fullmatch(r"[0-9a-f]{40}", project.attrib.get("revision", ""))),
             f"{project.attrib.get('path')} is pinned to a full commit")
 
 product = Path("radio/ysl-radio-product.mk").read_text()
 for package in (
-    "libqrtr", "libqrtr-glib", "pd-mapper", "rmtfs", "tqftpserv",
+    "libqrtr", "libqrtr-glib", "libtinyalsa", "q6voiced", "q6voiced.rc",
+    "pd-mapper", "rmtfs", "tqftpserv",
     "android.hardware.mm-radio-service", "modem_manager.rc", "dbus-daemon",
     "libqmi-glib", "ModemManager", "libmm-glib",
 ):
@@ -82,4 +83,30 @@ report = [
     "It does not build the complete Android vendor image or prove radio operation.",
 ]
 Path("YSL-radio-integration-preflight.txt").write_text("\n".join(report) + "\n")
-print("\n".join(report))
+
+q6voiced_mk = Path("external-aospext/meson_q6voiced.mk").read_text()
+q6voiced_source = Path("external/q6voiced")
+q6voiced_meson = (q6voiced_source / "meson.build").read_text()
+q6voiced_c = (q6voiced_source / "src/q6voiced.c").read_text()
+q6voiced_rc = Path("radio/q6voiced/q6voiced.rc").read_text()
+q6voiced_bp = Path("radio/q6voiced/Android.bp").read_text()
+aospext_android_mk = Path("external-aospext/Android.mk").read_text()
+require("meson_q6voiced.mk" in aospext_android_mk,
+        "AOSPExt includes the q6voiced Meson recipe")
+require("libdbus-1 libtinyalsa" in q6voiced_mk and
+        "dbus-1 tinyalsa" in q6voiced_mk,
+        "q6voiced Meson recipe links D-Bus and tinyalsa")
+require("dependency('dbus-1')" in q6voiced_meson and
+        "dependency('tinyalsa')" in q6voiced_meson and
+        "src/q6voiced.c" in q6voiced_meson,
+        "q6voiced Meson source builds the pinned ModemManager-aware daemon")
+require("org.freedesktop.ModemManager1.Call" in q6voiced_c and
+        "pcm_open" in q6voiced_c,
+        "q6voiced reacts to ModemManager calls and opens Q6 voice PCM")
+require('name: "q6voiced.rc"' in q6voiced_bp,
+        "q6voiced init rc is installed in vendor/etc/init")
+require("/vendor/bin/q6voiced hw:0,4" in q6voiced_rc and
+        "DBUS_SYSTEM_BUS_ADDRESS unix:path=/data/vendor/dbus/system_bus_socket" in q6voiced_rc and
+        "init.svc.vendor.dbus-daemon=running" in q6voiced_rc,
+        "q6voiced waits for D-Bus and uses MSM8953 voice PCM 0,4")
+\nprint("\n".join(report))
