@@ -310,3 +310,10 @@ The exact replacement anchors were checked against the current upstream `GloDroi
 The first attempt to correct the AOSPExt build contract used the current upstream makefile layout, but CI run #67 showed that the workflow checks out the older pinned AOSPExt commit `44a971c1f4c0a1100ec7a7fdfc4159387675f01e`. Inspection of that exact commit confirmed it still uses `MESON_GEN_PKGCONFIGS` and `meson_cross.mk`; it does not contain the newer `AOSPEXT_GEN_PKGCONFIGS` / `aospext_cross_compile.mk` contract. The patcher and audit have therefore been realigned to the actual pinned revision, including its exact GLib/libqmi pkg-config versions. The latest patcher commit is `bf0fb9a33d740eefeab0f6c0caa046e01e7df826`; its CI run #70 is pending at the time of this update.
 
 This correction supersedes the previous section's claim that the newer upstream makefile contract applied to the pinned checkout. The previous static CI pass was not a valid check of the AOSPExt patch application. Run #70 must complete before treating the static preflight as green.
+
+
+## Pinned AOSPExt preflight result (2026-12-26)
+
+GitHub Actions run #70 (`51990112272`) completed successfully on commit `bf0fb9a33d740eefeab0f6c0caa046e01e7df826`. The workflow checked out the exact pinned AOSPExt revision, applied the QRTR and q6voiced patches, passed the static radio integration audit, passed `sh -n` for the UIM helper, passed `git diff --check` for all checked-out source repositories, and uploaded the preflight report and source-commit list.
+
+This restores a valid **static preflight pass against the pinned AOSPExt checkout**. It is still not an Android/Soong/AOSPExt compilation, not a vendor image build, and not a handset test. Next gate remains a real Android 17 build with this pinned manifest and YSL device target; no flashable ZIP should be made until compile and package integration errors are resolved.
