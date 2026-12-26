@@ -79,7 +79,7 @@ jobs:
               log(f"header_dtb_sha256={hashlib.sha256(dtb).hexdigest()} prefix={dtb[:16].hex()}")
               log(f"header_dtb_device_strings={ascii_hits(dtb, [b'msm8953', b'motorola-potter', b'xiaomi,ysl', b'msm8953-xiaomi-ysl'])}")
 
-              candidates = [m.start() for m in re.finditer(b"\\x1f\\x8b\\x08", b)]
+              candidates = [m.start() for m in re.finditer(b"\x1f\x8b\x08", b)]
               log(f"gzip_candidate_offsets={candidates}")
               linux_payloads = []
               for off in candidates:
@@ -89,16 +89,16 @@ jobs:
                   except zlib.error as e:
                       log(f"gzip_offset_{off}=invalid:{e}")
                       continue
-                  if b"Linux version " not in payload and b"ARM\\x64" not in payload:
+                  if b"Linux version " not in payload and b"ARM\x64" not in payload:
                       log(f"gzip_offset_{off}=valid_non_linux_payload:{len(payload)}")
                       continue
                   unused = dec.unused_data
                   sha = hashlib.sha256(payload).hexdigest()
                   log(f"appended_linux_payload_offset={off} bytes={len(payload)} sha256={sha} unused_tail={len(unused)}")
-                  ver = re.search(rb"Linux version [^\\x00\\n]{1,220}", payload)
+                  ver = re.search(rb"Linux version [^\x00\n]{1,220}", payload)
                   if ver:
                       log("kernel_version=" + ver.group(0).decode(errors="replace"))
-                  image_magics = [m.start() for m in re.finditer(b"ARM\\x64", payload)]
+                  image_magics = [m.start() for m in re.finditer(b"ARM\x64", payload)]
                   log(f"arm64_image_magic_offsets={image_magics}")
                   for magic_off in image_magics:
                       hdr = magic_off - 56
@@ -108,7 +108,7 @@ jobs:
                       image_size = struct.unpack_from("<Q", payload, hdr + 16)[0]
                       flags = struct.unpack_from("<Q", payload, hdr + 24)[0]
                       log(f"arm64_header_start={hdr} text_offset=0x{text_offset:x} image_size={image_size} flags=0x{flags:x} image_end={hdr + image_size if image_size else 'unspecified'}")
-                  fdt_offsets = [m.start() for m in re.finditer(b"\\xd0\\x0d\\xfe\\xed", payload)]
+                  fdt_offsets = [m.start() for m in re.finditer(b"\xd0\x0d\xfe\xed", payload)]
                   log(f"fdt_magic_offsets={fdt_offsets[:100]} count={len(fdt_offsets)}")
                   found_ysl_fdt = False
                   for foff in fdt_offsets:
@@ -139,7 +139,7 @@ jobs:
           log(f"recovery_appended_linux_sha256={recovery_sha}")
           log(f"same_appended_linux_payload={boot_sha == recovery_sha}")
           log("NOTE: this audit reports binary evidence only; it does not prove which DTB LK2nd passes at runtime.")
-          Path("boot-handoff-audit.txt").write_text("\\n".join(report) + "\\n")
+          Path("boot-handoff-audit.txt").write_text("\n".join(report) + "\n")
           PY
 
       - name: Upload boot handoff evidence (NO FLASH)
