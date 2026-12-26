@@ -149,3 +149,16 @@ The actual LineageOS 24 build dependency is `me-cafebabe-aosp-mainline/android_e
 This matches the shipped outer QCDT exactly: the LK2nd QCDT has only Potter/Samsung records. The inner boot v2 DTB already contains YSL. The new patch script `scripts/patch_aosp_lk2nd_ysl.py` adds a YSL board DTS with MSM8953 ID 293 / board ID 8, all three YSL panel variants, and adds the DTB to both ADTBS and QCDTBS.
 
 The new workflow `build-ysl-mainline-boot-candidate.yml` checks out that exact AOSP LK2nd source, applies the patch, builds `lk2nd-msm8953`, verifies the YSL QCDT record, then combines the new first stage with the original 512 KiB second-stage boot/recovery images. It verifies the inner Linux kernel and YSL DTB and confirms the inner bytes are unchanged. No direct write access to the external `android_external_lk2nd` repository was available, so the patch is applied reproducibly in CI rather than pushed into that source repository.
+
+
+## First successful YSL-aware combined boot build (2026-12-26)
+
+GitHub Actions run [51983590732](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51983590732) built the exact AOSP external LK2nd source with the YSL patch and passed structural verification:
+
+- Built LK2nd: 374,800 bytes; SHA-256 `b8453dcc647d374fadea050d33e9a7d74120100956832adb410fb566c3247f47`.
+- QCDT v2: 10 records; exactly one YSL record `soc=0x125/platform=0x8/board=0`.
+- Combined boot candidate: 17,180,672 bytes; SHA-256 `26cc662ad1ab1a0a6ac88dfb8c9f45a6ab825e0c153e0df0f3f23ec7dd33265c`.
+- Combined recovery candidate: 34,324,480 bytes; SHA-256 `1f861cacacdc14b2aa72b27c7942ed11f0f2a9a54b9d1f8876b05bc563f0f3a0`.
+- Both second-stage Android boot images are preserved byte-for-byte; both contain Linux `7.1.3-msm8953+` and a YSL DTB.
+
+This is the first structurally verified boot/recovery pair with the missing YSL LK2nd QCDT entry. It is still **not flashed or device-tested**. A separate CI run is packaging a TWRP test ZIP with an automatic full-boot backup and a matching restore ZIP; it will leave the TWRP recovery partition untouched.
