@@ -330,3 +330,8 @@ The AOSPExt checkout and patcher now use the real manifest path `glodroid/vendor
 A previous temporary change that re-added separate QRTR/RMTFS manifest projects was reverted; it duplicated modules already provided by the pinned qcom-common/qcom repositories. The current local manifest has three extra projects, as expected by the audit.
 
 **Build status remains unchanged:** static integration checks only; no complete Android 17 build, vendor image, or handset test has been performed. The confirmed build target is `lineage_mi8953_a-userdebug`; next build gate is a real product build with the pinned Lineage 24.0/mainline manifest.
+
+
+### Latest static CI result
+
+GitHub Actions run #`51990766276` completed with `success` on commit `89f8ff7f737987b421fce1ba2794e182766b4917`. This run used the corrected three-project manifest, the real `glodroid/vendor/aospext` checkout path, the qcom-common/qcom RMTFS and QRTR providers, and the expanded Lineage target audit. All checkout, patch-application, static audit, shell syntax, whitespace checks, and artifact-upload steps passed. This remains a static preflight and does not represent a successful Android compile or device RIL test.
