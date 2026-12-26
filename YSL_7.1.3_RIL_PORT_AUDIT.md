@@ -80,3 +80,10 @@ That is a legacy Qualcomm userspace built around QCRIL/QMUX-era integration. It 
 ## Status
 
 The radio port is not complete. The strongest current route is QRTR + libqmi + ModemManager + mm-radio. No ZIP has been built and nothing has been flashed.
+
+
+## Exact-source follow-up automation
+
+Added `.github/workflows/audit-ysl-713-radio-abi.yml`. It downloads the exact pinned `linux-7.1.3-main.zip`, verifies SHA-256 `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`, and searches that exact source archive for `/dev/qmi`, QMI character-device registration, QRTR socket transport and the MSM8953/YSL radio config. The result is a non-flashable audit artifact. It does not compile or modify a kernel.
+
+This follow-up was added because the earlier source-level transport inspection used a public mainline reference branch rather than the exact pinned 7.1.3 archive. The exact-source workflow must complete before making a definitive statement that the 7.1.3 kernel lacks a `/dev/qmi` provider.
