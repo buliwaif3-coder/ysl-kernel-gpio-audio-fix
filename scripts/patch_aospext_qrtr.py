@@ -103,6 +103,34 @@ print("AOSPExt includes the YSL Q6DSP voice-call helper recipe")
 q6voiced_source = Path("external/q6voiced")
 if not q6voiced_source.is_dir():
     raise SystemExit("Pinned external/q6voiced checkout is missing")
+
+# ModemManager Call.StateChanged has signature (i old, i new, u reason).
+# Consume all three arguments rather than relying on libdbus ignoring extras.
+q6voiced_c = q6voiced_source / "src/q6voiced.c"
+old_signal_args = """\t\tint old_state, new_state;
+
+\t\tif (!dbus_message_get_args(msg, err,
+\t\t\t\t\t   DBUS_TYPE_INT32, &old_state,
+\t\t\t\t\t   DBUS_TYPE_INT32, &new_state,
+\t\t\t\t\t   DBUS_TYPE_INVALID))
+\t\t\treturn;
+"""
+new_signal_args = """\t\tint old_state, new_state;
+\t\tunsigned int reason;
+
+\t\tif (!dbus_message_get_args(msg, err,
+\t\t\t\t\t   DBUS_TYPE_INT32, &old_state,
+\t\t\t\t\t   DBUS_TYPE_INT32, &new_state,
+\t\t\t\t\t   DBUS_TYPE_UINT32, &reason,
+\t\t\t\t\t   DBUS_TYPE_INVALID))
+\t\t\treturn;
+\t\t(void)reason;
+"""
+q6voiced_data = q6voiced_c.read_text()
+if new_signal_args not in q6voiced_data:
+    if q6voiced_data.count(old_signal_args) != 1:
+        raise SystemExit("q6voiced ModemManager StateChanged argument block did not match pinned source")
+    q6voiced_c.write_text(q6voiced_data.replace(old_signal_args, new_signal_args, 1))
 meson_build = q6voiced_source / "meson.build"
 meson_text = """project('q6voiced', 'c', version: '1.0.0',
         default_options: ['c_std=c11', 'warning_level=2'])
