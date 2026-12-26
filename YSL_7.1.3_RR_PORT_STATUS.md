@@ -95,7 +95,7 @@ An exact-source follow-up workflow, `.github/workflows/audit-ysl-713-radio-abi.y
 
 The pinned `linux-7.1.3-main.zip` was downloaded and SHA-256 verified in CI. The exact source contains the Qualcomm QMI helper over `AF_QIPCRTR`/QRTR sockets, QRTR Kconfig support, and RMNET/IPA QMI code. The audit found no `/dev/qmi` kernel source reference and no matching QMI/QRTR character-device registration candidate. Therefore the vendor's `libreference-ril.so`, which explicitly expects `/dev/qmi`, is not compatible as-is with this exact kernel source. This does not prove the modem cannot work: it means the RIL must use the QRTR-native userspace stack (candidate: libqrtr + libqmi + ModemManager + mm-radio), subject to MSM8953 modem discovery and full radio-function testing.
 
-The exact-source audit workflow completed successfully and uploaded `YSL-7.1.3-exact-source-radio-transport-audit`. The system/system_ext audit remains unexecuted; no kernel build, flashable ZIP or device write has been performed. Golden 4.19 and the working RR installation remain untouched.
+The exact-source audit workflow completed successfully and uploaded `YSL-7.1.3-exact-source-radio-transport-audit`. The system/system_ext audit has since completed successfully; its findings are recorded below. No kernel build, flashable ZIP or device write has been performed. Golden 4.19 and the working RR installation remain untouched.
 
 
 ## Exact system/system_ext radio audit result (2026-12-26)
