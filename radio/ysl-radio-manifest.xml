@@ -34,4 +34,9 @@
              path="hardware/mainline/mm-radio"
              remote="ysl-github"
              revision="b432d06d718c2a441465eb6f42299f9773c16a75" />
+    <!-- Q6DSP voice-call audio activation helper for ModemManager. -->
+    <project name="alexander-pav/q6voiced.git"
+             path="external/q6voiced"
+             remote="ysl-github"
+             revision="f5c6628781a73da4b053bff66aaf4b51834fea0b" />
 </manifest>
