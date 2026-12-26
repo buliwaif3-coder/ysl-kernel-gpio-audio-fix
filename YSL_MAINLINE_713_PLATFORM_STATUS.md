@@ -364,3 +364,19 @@ The corrected patch and audit passed GitHub Actions run
 (run #99, commit `9fe4d032f144b95d2bceb86c6a9df2a78a945510`). This is still
 static preflight only: no Soong/AOSPExt build, vendor image, or handset RIL
 test has run.
+
+
+## YSL radio kernel module and init ordering
+
+The shared YSL `modules.load.normal` includes `qrtr_smd`, `qrtr`,
+`qmi_helpers`, `qcom_q6v5_mss`, and `rmtfs_mem`. The device init loads
+this list before triggering `start_all_remoteproc`. `rmnet.ko` is not in
+that list, so the YSL-only `start_modem_services` action loads it explicitly,
+then runs `qrtr-cfg 1` and starts qcom-common RMTFS. The RMTFS daemon uses
+`-s` to synchronize with the MPSS remoteproc and `-r` to keep EFS read-only.
+
+The UIM helper now follows the MSM8953 postmarketOS selection flow and uses a
+separate `qmicli-ysl` module built from QRTR-enabled libqmi, avoiding a
+collision with the base qcom-common `qmicli.vendor` module. ModemManager is
+started only after UIM selection exits; the AIDL radio HAL waits for
+ModemManager to reach running state.
