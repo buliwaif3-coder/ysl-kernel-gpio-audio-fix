@@ -20,10 +20,13 @@ vendor RIL.
   domain table (it has MSM8916, MSM8939, SDM630 and SDM636 entries). Do not
   blindly enable it for YSL. The userspace `pd-mapper` is needed unless a
   correct MSM8953 domain table is added.
-- The userspace `pd-mapper` scans remoteproc firmware paths for `.jsn` and
-  `.jsn.xz` maps and exits if no maps are found. The vendor init starts it
-  before creating the firmware directories, so its service gets a
-  `restart_period 5` retry to survive that boot-time race.
+- The userspace `pd-mapper` scans remoteproc firmware paths for PD map JSON.
+  The YSL Android build deliberately supports plain `.jsn` maps only:
+  Android's platform module named `liblzma` is the 7-Zip SDK library, not the
+  XZ Utils API used by upstream `lzma_decomp.c`. Linking it would be an ABI
+  mistake. `.jsn.xz` support remains disabled until an XZ-compatible decoder
+  is added and built. The vendor init starts `pd-mapper` before creating the
+  firmware directories, so its service gets a `restart_period 5` retry.
 - The firmware-class base path for this image is
   `/data/vendor/readonly/firmware`; the vendor init creates its `image`
   child. Do not retain the Bengal3 example's `/vendor/firmware` path.
