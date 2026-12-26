@@ -2,6 +2,16 @@
 <manifest>
     <remote name="ysl-github" fetch="https://github.com/" />
 
+    <!-- Kernel QRTR socket transport and MSM8953 RMTFS daemon. -->
+    <project name="sm4250-bengal/android_external_linux_msm_qrtr.git"
+             path="external/linux-msm/qrtr"
+             remote="ysl-github"
+             revision="238c95aa55742e824b1be06f405db3bb10cb87f5" />
+    <project name="sm4250-bengal/android_external_linux_msm_rmtfs.git"
+             path="external/linux-msm/rmtfs"
+             remote="ysl-github"
+             revision="4ec1b1c9e564210c336e96f86ee1bda37756d02d" />
+
     <!-- QRTR GLib transport required by libqmi and ModemManager. -->
     <project name="me-cafebabe-aosp-mainline/android_external_libqrtr-glib.git"
              path="external/libqrtr-glib"
