@@ -450,3 +450,23 @@ completed successfully.
 **Remaining gate:** q6voiced has not yet been compiled through Soong/AOSPExt.
 No complete Android vendor image or handset RIL/call-audio test has been
 performed. The current result verifies integration wiring only.
+
+
+## ModemManager call signal signature correction (2026-12-26)
+
+The ModemManager `org.freedesktop.ModemManager1.Call.StateChanged` D-Bus
+signal is defined as `(i old, i new, u reason)`. The pinned q6voiced source
+only read the two state integers. The YSL source-preparation patch now
+updates the pinned source to consume the third `uint32` reason argument as
+well, and the static audit asserts all three argument types. The reason is
+currently informational and does not alter PCM state handling.
+
+The updated patch and expanded audit passed GitHub Actions run #116:
+[51993616210](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51993616210),
+commit `32835dabe0dfe271027254827bd06c7e0389742f`. The run completed
+successfully, including source checkout, patch application, the full static
+radio audit and artifact upload.
+
+This corrects the D-Bus contract in the q6voiced source; it does not verify
+the YSL PCM device number, call audio routing, or real modem calls on-device.
+The complete Android vendor build and handset RIL test remain outstanding.
