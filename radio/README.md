@@ -37,6 +37,17 @@ firmware-class path is set during `early-init` to
 until a verified EFS backup exists and a separate write-enabled test is
 approved.
 
+YSL also needs the EFS partition names exposed in that directory. The device
+overlay creates `modemst1`, `modemst2`, `fsc`, and `fsg` symlinks from
+`/dev/block/platform/soc/7824900.sdhci/by-name` into
+`/dev/block/bootdevice/by-name` during `post-fs`, before the
+`start_all_remoteproc` action. qcom-common aliases
+`/dev/block/bootdevice/by-name` to `/dev/block/by-name`, which is the path
+RMTFS opens. The partition mapping is based on the Xiaomi MSM8953
+`init.xiaomi.rc` reference in
+[ mithorium-common ](https://github.com/nei-yume/android_device_xiaomi_mithorium-common/blob/lineage-23.0/rootdir/etc/init.xiaomi.rc);
+actual node presence still requires handset validation.
+
 ## QRTR and Android userspace
 
 - `libqrtr`: low-level QRTR C library used by the RMTFS daemon.
