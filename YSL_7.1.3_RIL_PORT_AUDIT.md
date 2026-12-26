@@ -6,9 +6,9 @@ This is a source/image audit only. No kernel build, flashable ZIP, boot image, o
 
 Audited inputs:
 - Exact LineageOS 24 mainline vendor image reconstructed from the release payload and included in the CI artifact `Lineage-24-vendor-audit.zip`.
-- Kernel source: `MrWooltrest/android_kernel_xiaomi_mi8953-mainline`, branch `6.15/android`.
+- Exact kernel source: release asset `linux-7.1.3-main.zip`, SHA-256 `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`. The earlier public `6.15/android` branch was only a reference and is not the source used for the exact-source conclusion.
 - Modern AIDL radio reference implementation: `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, branch `lineage-24.0`.
-- GloDroid modem integration example: `GloDroid/glodroid_device`, `common/modem`.
+- GloDroid modem integration example: `GloDroid/glodroid_device`, `common/modem_manager`, using manifest commit `a12ae690942c9c5bb7ffc2c2d4790300373f26ac`.
 - Legacy YSL proprietary vendor: `peaktogooo/android_vendor_xiaomi_ysl`, branch `lineage-15.1`.
 
 ## Findings from the actual LineageOS 24 vendor image
@@ -117,3 +117,25 @@ Findings:
 **Updated decision:** the QRTR-native stack is not already present to enable by toggling a property. This requires a real system-side integration (libqrtr + libqmi + ModemManager + Android AIDL mm-radio), plus matching init/VINTF/SELinux/product-package integration and MSM8953 modem discovery validation. The existing reference RIL cannot simply be started, and legacy QCRIL blobs must not be mixed into this architecture. No RIL integration, kernel build, flashable ZIP or device flash has been performed.
 
 Artifact: GitHub Actions run 51977720172, artifact Lineage-24-system-HAL-VINTF-audit. Exact-source QRTR transport audit: run 51977674259, artifact YSL-7.1.3-exact-source-radio-transport-audit.
+
+
+## Mainline vendor transport follow-up — completed 2026-12-26
+
+The full 222 MiB vendor audit artifact was inspected, including init files, module-load configuration, APEX inventory and YSL firmware paths. This adds important detail beyond the earlier vendor HAL summary:
+
+- `vendor/etc/modules.load.normal` explicitly loads `qrtr_smd`, `qrtr`, `qmi_helpers`, `qcom_q6v5_mss`, `qcom_q6v5_pas`, `rmnet`-related dependencies and the Qualcomm remoteproc stack.
+- `init.mi8953_a.rc` runs the vendor modprobe list and triggers `start_all_remoteproc`.
+- `init.mainline.qcom.msm8953.rc` enables modem services when the SoC machine is MSM8953.
+- `init.mainline.qcom.rc` runs `qrtr-cfg 1`, then requests `vendor.pd-mapper`, `vendor.tqftpserv` and `vendor.rmtfs`.
+- The three requested service definitions/binaries were not found in the vendor init directory or vendor/bin inventory. Their providers must still be checked in system/system_ext/APEX; do not assume firmware startup is complete until that search is done.
+- YSL-specific firmware exists under `/odm/firmware/qcom/msm8953/xiaomi/ysl/`.
+
+The vendor also contains mainline HAL APEX packages for audio, graphics allocator, DRM composer, sensors and power. The earlier system-only HAL audit did not inspect vendor APEX payloads; its negative result must not be read as proof that the complete platform lacks graphics/audio HALs. This correction does not change the radio finding: no radio HAL declaration or mm-radio/ModemManager stack was found in vendor VINTF/vendor files, and the exact system audit found no radio stack in system/system_ext.
+
+## mm-radio fork and integration dependencies — inspected 2026-12-26
+
+The user's fork `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, branch `lineage-24.0`, commit `b432d06d718c2a441465eb6f42299f9773c16a75`, contains an Android.bp definition for `android.hardware.mm-radio-service`, AIDL radio v3 interfaces, an init service file and a VINTF fragment. It is an Android framework bridge to ModemManager over D-Bus; it is not itself ModemManager and does not supply the full modem userspace.
+
+GloDroid's integration pattern enables D-Bus, GLib, libgudev, libqmi, libqrtr, libmbim, ModemManager and the mm-radio service through AOSPExt/product configuration. The manifest pins D-Bus 1.15.2, libqmi 1.33.2, ModemManager commit `aa28fc7a9ea67df99229a4d72ff2294d5bbbe456`, GLib commit `5218765de210fe3f873af2d12bb605cf235031c5` and libgudev 237. These are integration references, not yet built or validated on MSM8953/YSL.
+
+The next concrete blockers are: verify the missing MSM8953 firmware service providers in system/APEX; reproduce the paired kernel config and module ABI; then build and integrate the QRTR-native userspace/HAL and test modem discovery on device. No RIL integration, kernel compile, flashable ZIP or device write has been performed.
