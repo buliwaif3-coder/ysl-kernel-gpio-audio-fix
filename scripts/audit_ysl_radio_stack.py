@@ -225,6 +225,15 @@ require("collections::BTreeMap" in manager_rs and
         "frontends: Mutex::new(BTreeMap::new())" in manager_rs and
         "HashMap" not in manager_rs,
         "mm-radio binds the first modem deterministically to slot1 before any later slot")
+require(manager_rs.find("ModemProxy::builder(connection)") <
+        manager_rs.find("let frontends = rhm.frontends.lock()") and
+        "let bind_result: Result<(), Error> = (|| {" in manager_rs and
+        all(f"let _ = Radio{name}Shared::unbind" in manager_rs for name in (
+            "Data", "Messaging", "Modem", "Network", "Sim", "Voice"
+        )) and
+        "feb.modem_path.swap(&RefCell::new(None));" in manager_rs and
+        "return Err(error);" in manager_rs,
+        "mm-radio resolves D-Bus before slot reservation and rolls back every partial AIDL bind on failure")
 require('IRadioSim/slot1' in radio_rc and
         'IRadioVoice/slot1' in radio_rc and
         'IRadioSim/slot1' in (mm_root / "android.hardware.radio.xml").read_text(),
