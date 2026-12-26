@@ -19,6 +19,7 @@ PRODUCT_PACKAGES += \
     libgmodule-2.0 \
     libgudev-1.0 \
     libqmi-glib \
+    qmicli-ysl \
     ModemManager \
     mmcli \
     libmm-glib
