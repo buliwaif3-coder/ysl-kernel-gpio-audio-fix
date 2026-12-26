@@ -193,8 +193,10 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
   selection is card 0/device 4, matching the MSM8953 postmarketOS device
   package. This value still needs verification on YSL.
 - MSM8953 postmarketOS support also identifies `msm-modem-uim-selection`
-  as a dependency alongside QRTR, RMTFS, and q6voiced. SIM/UIM selection is
-  the next missing service to port before testing ModemManager.
+  alongside QRTR, RMTFS, and q6voiced. Added a YSL Android one-shot UIM
+  selector that probes `qrtr://0`, selects the first present USIM application,
+  and gates ModemManager startup until the selector exits. It is source-audited
+  but not yet tested against YSL modem firmware.
 - `pd-mapper` now reads plain `.jsn` service-registry maps only. The
   Android platform module named `liblzma` is the 7-Zip SDK API, not the XZ
   Utils API required by upstream `lzma_decomp.c`; using it would be a
