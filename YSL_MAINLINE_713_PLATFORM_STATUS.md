@@ -380,3 +380,22 @@ separate `qmicli-ysl` module built from QRTR-enabled libqmi, avoiding a
 collision with the base qcom-common `qmicli.vendor` module. ModemManager is
 started only after UIM selection exits; the AIDL radio HAL waits for
 ModemManager to reach running state.
+
+
+## UIM selector aligned with MSM8953 reference (2026-12-26)
+
+The UIM one-shot was simplified to follow the actual postmarketOS MSM8953
+selector sequence more closely: wait for `qmicli --uim-noop` on
+`qrtr://0`, poll card status, clear an existing primary-GW provisioning
+session when needed, then derive the first present slot and USIM AID using
+the reference output parsing before selecting it. The helper remains
+non-fatal so ModemManager still starts if no SIM/UIM service is available.
+The static audit was updated to test this exact reference-based flow rather
+than the superseded custom awk parser.
+
+Corrected radio preflight passed run #102:
+[51992225683](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992225683),
+commit `040cfe5dc47556aef57c99f7c6a494dae74e81b3`. The run successfully
+checked out every pinned source, applied both patchers, passed the expanded
+radio integration audit and shell syntax checks, and uploaded its report.
+This still is not a Soong/AOSPExt compile or a device RIL test.
