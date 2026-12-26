@@ -253,6 +253,8 @@ new_binding = """            // Resolve the D-Bus proxy before reserving a front
             info!("Modem \"{}\" bound to slot \"{}\"", path, slot);
             Ok(())
 """
+old_binding = old_binding.rstrip("\\n")
+new_binding = new_binding.rstrip("\\n")
 if old_binding not in manager_data:
     if new_binding not in manager_data:
         raise SystemExit("Expected original or already-patched mm-radio binding block exactly")
