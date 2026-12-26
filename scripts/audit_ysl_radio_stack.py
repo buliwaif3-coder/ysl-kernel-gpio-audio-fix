@@ -187,6 +187,18 @@ require('IRadioSim/slot1' in radio_rc and
         'IRadioSim/slot1' in (mm_root / "android.hardware.radio.xml").read_text(),
         "YSL's first modem slot is consistently declared in init and VINTF")
 
+radio_main = (mm_root / "src/main.rs").read_text()
+radio_vintf = (mm_root / "android.hardware.radio.xml").read_text()
+radio_interfaces = (
+    "IRadioData/slot1", "IRadioMessaging/slot1", "IRadioModem/slot1",
+    "IRadioNetwork/slot1", "IRadioSim/slot1", "IRadioVoice/slot1",
+)
+require("const MAX_SLOT: usize = 2;" in radio_main,
+        "YSL registers exactly one logical modem frontend (slot1)")
+require(all(name in radio_rc and name in radio_vintf for name in radio_interfaces) and
+        "slot2" not in radio_rc and "slot2" not in radio_vintf,
+        "every registered YSL AIDL instance is declared consistently in init and VINTF")
+
 
 uim_root = Path("radio/uim")
 uim_bp = (uim_root / "Android.bp").read_text()
