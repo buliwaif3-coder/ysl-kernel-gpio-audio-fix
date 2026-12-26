@@ -9,10 +9,9 @@ PRODUCT_PACKAGES += \
     q6voiced.rc \
     msm-modem-uim-selection \
     msm-modem-uim-selection.rc \
+    ysl-modem-services.rc \
     libqrtr-glib \
-    pd-mapper \
     rmtfs \
-    tqftpserv \
     android.hardware.mm-radio-service \
     modem_manager.rc \
     dbus-daemon \
@@ -29,3 +28,7 @@ PRODUCT_PACKAGES += \
     ModemManager \
     mmcli \
     libmm-glib
+
+# Override the generic GloDroid modem service switch for MSM8953. The YSL
+# init fragment starts only QRTR configuration and RMTFS (no pd-mapper/tqftpserv).
+PRODUCT_VENDOR_PROPERTIES += ro.vendor.qcom.soc.enable_modem_services=0
