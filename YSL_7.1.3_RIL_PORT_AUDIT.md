@@ -102,7 +102,7 @@ The radio port is not complete. The strongest current route is QRTR + libqmi + M
 
 Added `.github/workflows/audit-ysl-713-radio-abi.yml`. It downloads the exact pinned `linux-7.1.3-main.zip`, verifies SHA-256 `e917c0051859692ef4e2148501ead0dcec75dec6f9fb66bcc1b639ab44db819d`, and searches that exact source archive for `/dev/qmi`, QMI character-device registration, QRTR socket transport and the MSM8953/YSL radio config. The result is a non-flashable audit artifact. It does not compile or modify a kernel.
 
-This follow-up was added because the earlier source-level transport inspection used a public mainline reference branch rather than the exact pinned 7.1.3 archive. The exact-source workflow must complete before making a definitive statement that the 7.1.3 kernel lacks a `/dev/qmi` provider.
+This follow-up was added because the earlier source-level transport inspection used a public mainline reference branch rather than the exact pinned 7.1.3 archive. The exact-source workflow completed successfully and closes that gap for the audited source paths.
 
 
 ## Exact pinned Linux 7.1.3 source audit — completed 2026-12-26
@@ -116,9 +116,9 @@ Findings in that exact source archive:
 - The source contains QRTR Kconfig entries (`QRTR`, `QRTR_SMD`, `QRTR_TUN`) and Qualcomm RMNET/IPA QMI code. These provide transport/network and in-kernel modem-control support; they do not establish a userspace `/dev/qmi` endpoint.
 - The audit archive was produced successfully from the exact pinned source. The CI run completed successfully; this was a source audit only, not a kernel build.
 
-**Updated compatibility decision:** the shipped vendor `libreference-ril.so` expects `/dev/qmi`, while the exact 7.1.3 source implements QMI over QRTR sockets and has no matching character-device provider in the audited source. Do not try to launch that reference RIL as-is with this kernel. A compatibility shim would be a separate engineering project and is not the preferred route. Continue evaluating the QRTR-native `libqrtr + libqmi + ModemManager + mm-radio` stack instead.
+**Updated compatibility decision:** the LineageOS 24 mainline vendor's `libreference-ril.so` contains `/dev/qmi` open-path references, while the exact 7.1.3 source implements QMI over QRTR sockets and has no matching character-device provider in the audited source. Separately, the RR vendor's active YSL init path starts qcrild/QMUX services through `/dev/socket/qmux_radio`. Do not launch either legacy RIL path as-is with this mainline kernel. Use the QRTR-native `libqrtr + libqmi + ModemManager + mm-radio` architecture.
 
-The complete system/system_ext audit is now recorded below; it found no ModemManager, libqmi/libqrtr or mm-radio in the system payload. No RIL integration, build, ZIP or device flash has been performed.
+The complete system/system_ext audit below found no ModemManager, libqmi/libqrtr or mm-radio in the system payload. Source-level QRTR radio integration and static preflight checks have since been added on `port-ysl-419-to-713-radio`; the complete Android radio image and daemons have not been built or device-tested. A separate guarded LK2nd boot test ZIP exists, but no radio ZIP has been built and no device partition has been written.
 
 
 ## Exact LineageOS 24 system/system_ext radio audit — completed 2026-12-26
