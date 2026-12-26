@@ -1,0 +1,12 @@
+sh_binary {
+    name: "msm-modem-uim-selection",
+    src: "msm-modem-uim-selection.sh",
+    vendor: true,
+}
+
+prebuilt_etc {
+    name: "msm-modem-uim-selection.rc",
+    vendor: true,
+    src: "msm-modem-uim-selection.rc",
+    sub_dir: "init",
+}
