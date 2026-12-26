@@ -116,6 +116,49 @@ if radio_trigger not in radio_data:
     radio_rc.write_text(radio_data.rstrip() + "\n\n" + radio_trigger)
 
 
+# Install the radio fragments into the actual mi8953_a device tree and wire
+# them into the product/BoardConfig. Keeping these files only in this helper
+# repository would make the static audit pass without adding them to a ROM build.
+device_root = Path("device/xiaomi/mi89xx-mainline/mi8953_a")
+
+def install_file(source: Path, destination: Path) -> None:
+    payload = read(source)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        if destination.read_text() != payload:
+            raise SystemExit(f"Refusing to overwrite modified device file: {destination}")
+        return
+    destination.write_text(payload)
+
+for source, destination in (
+    (Path("radio/ysl-radio-board.mk"), device_root / "ysl-radio-board.mk"),
+    (Path("radio/ysl-radio-product.mk"), device_root / "ysl-radio-product.mk"),
+    (Path("radio/uim/Android.bp"), device_root / "radio/uim/Android.bp"),
+    (Path("radio/uim/msm-modem-uim-selection.rc"), device_root / "radio/uim/msm-modem-uim-selection.rc"),
+    (Path("radio/uim/msm-modem-uim-selection.sh"), device_root / "radio/uim/msm-modem-uim-selection.sh"),
+    (Path("radio/q6voiced/Android.bp"), device_root / "radio/q6voiced/Android.bp"),
+    (Path("radio/q6voiced/q6voiced.rc"), device_root / "radio/q6voiced/q6voiced.rc"),
+):
+    install_file(source, destination)
+
+board_config = device_root / "BoardConfig.mk"
+board_include = "include device/xiaomi/mi89xx-mainline/mi8953_a/ysl-radio-board.mk"
+board_data = read(board_config)
+if board_include not in board_data:
+    board_config.write_text(
+        board_data.rstrip() + "\n\n# YSL Android 17 QRTR radio build configuration\n" +
+        board_include + "\n"
+    )
+
+device_product = device_root / "device.mk"
+product_include = "$(call inherit-product, $(TARGET_DEVICE_PATH)/ysl-radio-product.mk)"
+product_data = read(device_product)
+if product_include not in product_data:
+    device_product.write_text(
+        product_data.rstrip() + "\n\n# YSL Android 17 QRTR radio packages\n" +
+        product_include + "\n"
+    )
+
 # Sanity checks after patching.
 rmtfs_data = read(rmtfs_rc)
 rmtfs_start = rmtfs_data.find("service vendor.rmtfs ")
