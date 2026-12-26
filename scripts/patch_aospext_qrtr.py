@@ -135,7 +135,7 @@ if "#include <time.h>" not in q6voiced_data:
     if q6voiced_data.count(tinyalsa_include) != 1:
         raise SystemExit("q6voiced tinyalsa include did not match pinned source")
     q6voiced_data = q6voiced_data.replace(
-        tinyalsa_include, "#include <time.h>\\n" + tinyalsa_include, 1
+        tinyalsa_include, "#include <time.h>\n" + tinyalsa_include, 1
     )
     q6voiced_c.write_text(q6voiced_data)
 elif q6voiced_data.count("#include <time.h>") != 1:
