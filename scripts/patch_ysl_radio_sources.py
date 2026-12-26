@@ -188,6 +188,17 @@ if "HashMap" in manager_data or manager_data.count("BTreeMap") != 3:
     raise SystemExit("mm-radio frontend slots are not deterministically ordered")
 manager_rs.write_text(manager_data)
 
+# This target exposes one physical modem through slot1. Upstream main.rs
+# registers slot1 and slot2 by default, but slot2 is absent from this target's
+# VINTF and init interface declarations. Register only the declared instance.
+radio_main = mm_root / "src/main.rs"
+write_once(
+    radio_main,
+    "const MAX_SLOT: usize = 3;",
+    "const MAX_SLOT: usize = 2;",
+    "limit YSL AIDL radio HAL to its declared slot1 instance",
+)
+
 
 # Sanity checks after patching.
 rmtfs_data = read(rmtfs_rc)
