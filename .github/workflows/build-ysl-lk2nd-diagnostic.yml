@@ -1,0 +1,142 @@
+name: Build YSL-aware LK2nd diagnostic (NO FLASH)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-ysl-lk2nd-diagnostic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pinned MSM8953 LK2nd source
+        uses: actions/checkout@v4
+        with:
+          repository: msm8953-mainline/lk2nd
+          ref: 97e15454b9aac5b48ba8bc106db66035c14106c9
+          path: lk2nd
+
+      - name: Install LK2nd build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential make gcc-arm-none-eabi binutils-arm-none-eabi \
+            device-tree-compiler libfdt-dev python3
+
+      - name: Confirm YSL device tree is part of the pinned source
+        working-directory: lk2nd
+        run: |
+          set -euo pipefail
+          grep -n -A25 'msm8953-xiaomi-ysl.dtb' dts/rules.mk
+          grep -n -E 'qcom,msm-id|qcom,board-id|compatible|model' dts/msm8953-xiaomi-ysl.dts
+          git rev-parse HEAD | tee ../lk2nd-source-commit.txt
+
+      - name: Build MSM8953 secondary bootloader
+        working-directory: lk2nd
+        run: |
+          set -euo pipefail
+          make -j"$(nproc)" TOOLCHAIN_PREFIX=arm-none-eabi- msm8953-secondary
+          test -s build-msm8953-secondary/lk2nd.img
+          cp build-msm8953-secondary/lk2nd.img ../lk2nd-ysl-candidate.img
+          sha256sum ../lk2nd-ysl-candidate.img | tee ../lk2nd-image-sha256.txt
+          file ../lk2nd-ysl-candidate.img | tee ../lk2nd-image-file.txt
+
+      - name: Decode QCDT table and require the YSL board record
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import struct
+          from pathlib import Path
+
+          b = Path("lk2nd-ysl-candidate.img").read_bytes()
+          if b[:8] != b"ANDROID!":
+              raise SystemExit("LK2nd output is not an Android boot image")
+
+          def u32(off):
+              return struct.unpack_from("<I", b, off)[0]
+
+          kernel_size = u32(8)
+          ramdisk_size = u32(16)
+          second_size = u32(24)
+          page = u32(36)
+          dt_size = u32(40)
+          if page not in (2048, 4096, 8192, 16384):
+              raise SystemExit(f"unexpected legacy page size: {page}")
+
+          align = lambda n: (n + page - 1) // page * page
+          dt_off = page + align(kernel_size) + align(ramdisk_size) + align(second_size)
+          dtb = b[dt_off:dt_off + dt_size]
+          if len(dtb) != dt_size or dtb[:4] != b"QCDT":
+              raise SystemExit("LK2nd output has no valid QCDT table")
+
+          magic, version, count = struct.unpack_from("<4sII", dtb, 0)
+          if version != 2:
+              raise SystemExit(f"unexpected QCDT version {version}; parser expects v2")
+          records = []
+          lines = [
+              f"image_bytes={len(b)}",
+              f"kernel_size={kernel_size}",
+              f"page_size={page}",
+              f"dt_size={dt_size}",
+              f"qcdt_version={version}",
+              f"qcdt_record_count={count}",
+              f"qcdt_sha256={hashlib.sha256(dtb).hexdigest()}",
+          ]
+
+          for i in range(count):
+              soc, platform, board, soc_rev, off, size = struct.unpack_from("<6I", dtb, 12 + i * 24)
+              blob = dtb[off:off + size]
+              strings = []
+              for value in (b"xiaomi,ysl", b"Xiaomi Redmi S2/Y2 (ysl)", b"motorola-potter", b"samsung-r04"):
+                  if value in blob:
+                      strings.append(value.decode())
+              record = {
+                  "index": i,
+                  "soc": soc,
+                  "platform": platform,
+                  "board": board,
+                  "soc_rev": soc_rev,
+                  "offset": off,
+                  "size": size,
+                  "strings": strings,
+              }
+              records.append(record)
+              lines.append(
+                  f"record[{i}]: soc=0x{soc:x} platform=0x{platform:x} "
+                  f"board=0x{board:x} soc_rev=0x{soc_rev:x} "
+                  f"offset=0x{off:x} size=0x{size:x} strings={strings}"
+              )
+
+          ysl_records = [
+              r for r in records
+              if r["soc"] == 0x125 and r["platform"] == 0x8 and r["board"] == 0
+              and "xiaomi,ysl" in r["strings"]
+          ]
+          lines.append(f"YSL_QCDT_RECORD_FOUND={bool(ysl_records)}")
+          Path("lk2nd-qcdt-audit.txt").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          if not ysl_records:
+              raise SystemExit("FAIL: built LK2nd QCDT does not contain the YSL board record")
+          Path("lk2nd-header-dtb.bin").write_bytes(dtb)
+          PY
+
+      - name: Upload YSL-aware LK2nd diagnostic artifact (NOT FLASHABLE ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-LK2nd-with-verified-YSL-QCDT
+          path: |
+            lk2nd-ysl-candidate.img
+            lk2nd-image-sha256.txt
+            lk2nd-image-file.txt
+            lk2nd-source-commit.txt
+            lk2nd-qcdt-audit.txt
+            lk2nd-header-dtb.bin
+          if-no-files-found: error
+          retention-days: 30
