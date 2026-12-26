@@ -124,6 +124,22 @@ jobs:
             grep -Ei -A1 '(msm|ipa|qcom|cam|s5k|pmi|smb|aw8738|aw2013|panel-xiaomi-ysl|btqcom|rmnet|qrtr|q6|dsp|spmi|vadc)' audit/module-vermagic.txt || true
             echo "=== Vendor hardware HALs ==="
             find vendor_extract -type f -path '*/hw/*' 2>/dev/null | sort || true
+            echo "=== Vendor APEX HAL packages ==="
+            find vendor_extract/apex -maxdepth 1 -type f -name '*.apex' -printf '%f\\n' 2>/dev/null | sort || true
+            echo "=== Vendor module load list ==="
+            cat vendor_extract/etc/modules.load.normal 2>/dev/null || true
+            echo "=== MSM8953 modem init fragments ==="
+            for f in vendor_extract/etc/init/hw/init.mi8953_a.rc vendor_extract/etc/init/hw/init.mainline.qcom.msm8953.rc vendor_extract/etc/init/hw/init.mainline.qcom.rc; do
+              if [ -f "$f" ]; then echo "===== $f ====="; cat "$f"; fi
+            done
+            echo "=== Modem helper service declarations in vendor init ==="
+            grep -RInaE 'service .*pd-mapper|service .*tqftpserv|service .*rmtfs|pd-mapper|tqftpserv|rmtfs' vendor_extract/etc/init 2>/dev/null || true
+            echo "=== Modem helper binaries and radio userspace in vendor ==="
+            find vendor_extract -type f | grep -Ei '/(pd-mapper|tqftpserv|rmtfs|qrtr-cfg|ModemManager|qmicli|qmi-proxy|libqmi|libqrtr|rild|libreference-ril)' | sort || true
+            echo "=== Vendor VINTF manifest ==="
+            cat vendor_extract/etc/vintf/manifest.xml 2>/dev/null || true
+            echo "=== YSL firmware files ==="
+            find vendor_extract/odm/firmware/qcom/msm8953/xiaomi/ysl -type f -printf '%P %s bytes\\n' 2>/dev/null | sort || true
             echo "=== Vendor camera/audio/display/gralloc related files ==="
             find vendor_extract -type f | grep -Ei '/(camera|audio|gralloc|composer|gpu|display|gsl|ion)' | sort | head -500 || true
             echo "=== Xiaomi ALSA UCM profiles ==="
