@@ -429,3 +429,24 @@ the exact emitted command. Run #112
 [51992981909](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992981909)
 passed: patch application, full static audit, shell syntax and artifact upload.
 No Soong/AOSPExt build or handset test was performed.
+
+
+
+## q6voiced AOSPExt integration audit (2026-12-26)
+
+The pinned `q6voiced` source repository provides a standalone C source and
+Makefile, but no Meson project. The YSL AOSPExt patcher therefore generates
+the Meson project and a matching `meson_q6voiced.mk` recipe during source
+preparation. The expanded preflight now verifies that generated recipe,
+the AOSPExt `Android.mk` include, D-Bus/tinyalsa dependencies, the Meson
+target, vendor init packaging, and the YSL BoardConfig source/build flags.
+
+GitHub Actions run #113
+[51993111811](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51993111811)
+passed on commit `52d7e9d38a143111b01c57f5d7374b3884079500`.
+All checkout, patch-application, static audit and artifact-upload steps
+completed successfully.
+
+**Remaining gate:** q6voiced has not yet been compiled through Soong/AOSPExt.
+No complete Android vendor image or handset RIL/call-audio test has been
+performed. The current result verifies integration wiring only.
