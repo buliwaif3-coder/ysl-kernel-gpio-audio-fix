@@ -493,3 +493,28 @@ the source-DTS VoiceMMode1 PCM mapping.
 enumeration. The real device must still confirm card 0/device 4 and actual
 Q6DSP call audio. No full Android build, vendor image, RIL registration,
 or handset call test has been completed.
+
+
+## q6voiced PCM partial-open recovery (2026-12-26)
+
+The pinned q6voiced source preparation now makes PCM startup transactional.
+It treats TX and RX handles independently, checks each `pcm_open()` result
+before readiness checks, and routes any failed readiness/prepare operation
+through cleanup. Cleanup closes whichever handles were actually opened and
+nulls each pointer, allowing a later call-state event to retry instead of
+leaving a half-open stream behind.
+
+The patcher normalizes the expected source blocks before matching/replacing
+them. This fixes the earlier preflight failure where the expected block was
+represented as a Python list rather than a string.
+
+GitHub Actions run #121
+[51994641479](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51994641479)
+passed on commit `a0bebe0e81e40ed073c7964abc401851772e0ca0`.
+Both the source patch-application step and the complete static radio
+integration audit succeeded.
+
+**Limit:** this is a source-level failure-recovery improvement verified by
+static CI. It does not prove the PCM device works at runtime, that the
+ModemManager call-state lifecycle retries as expected on the handset, or
+that call audio works. A full Android build and device test remain outstanding.
