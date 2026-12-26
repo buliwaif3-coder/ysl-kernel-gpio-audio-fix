@@ -9,7 +9,6 @@ PRODUCT_PACKAGES += \
     q6voiced.rc \
     msm-modem-uim-selection \
     msm-modem-uim-selection.rc \
-    ysl-modem-services.rc \
     libqrtr-glib \
     rmtfs \
     android.hardware.mm-radio-service \
