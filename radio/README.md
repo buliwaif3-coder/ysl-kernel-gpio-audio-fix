@@ -121,6 +121,11 @@ data, incoming/outgoing calls, and call audio are not claimed to work yet.
 SELinux policy, the YSL EFS partition mapping, modem firmware paths, and
 voice PCM routing still require device-level verification.
 
+The latest static preflight
+[51992981909](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51992981909)
+passed. Its artifact explicitly says `NOT_BUILT_OR_DEVICE_TESTED`; it checks
+the source integration and init/module ordering only.
+
 
 ### rmnet module-load correction (2026-12-26)
 
