@@ -162,3 +162,15 @@ GitHub Actions run [51983590732](https://github.com/buliwaif3-coder/ysl-kernel-g
 - Both second-stage Android boot images are preserved byte-for-byte; both contain Linux `7.1.3-msm8953+` and a YSL DTB.
 
 This is the first structurally verified boot/recovery pair with the missing YSL LK2nd QCDT entry. It is still **not flashed or device-tested**. A separate CI run is packaging a TWRP test ZIP with an automatic full-boot backup and a matching restore ZIP; it will leave the TWRP recovery partition untouched.
+
+
+## TWRP test package (2026-12-26)
+
+GitHub Actions run [51983937083](https://github.com/buliwaif3-coder/ysl-kernel-gpio-audio-fix/actions/runs/51983937083) passed the full build, structural verification, and TWRP ZIP packaging steps.
+
+- `YSL-Linux-7.1.3-LK2nd-YSL-QCDT-FIX-TWRP-TEST.zip` SHA-256: `6a15329d1f312d2112efbee7677527e91c5ea0431205dbefc3cccc4e75652545`.
+- `YSL-RESTORE-ORIGINAL-BOOT-TWRP.zip` SHA-256: `e3cc95527004307dedd37b4107a4c27045bf7ddfeb23d938579a5024ab15ffb7`.
+- The test ZIP asserts YSL, backs up the full 64 MiB boot partition to `/sdcard/ysl-original-boot.img` (preserving an existing correctly sized backup), writes only `boot`, and verifies readback SHA-256.
+- The restore ZIP writes that saved 64 MiB backup back to `boot` and verifies readback. Neither ZIP writes `recovery`, `system`, `vendor`, `modem`, or EFS partitions.
+
+Both ZIPs passed shell syntax checks and archive inspection. They are **not device-tested**. The boot ZIP addresses only LK2nd YSL board detection; the missing `pd-mapper`, `tqftpserv`, and `rmtfs` userspace services remain a separate radio/telephony task.
