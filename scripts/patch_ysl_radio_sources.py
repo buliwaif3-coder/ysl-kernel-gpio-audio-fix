@@ -133,9 +133,9 @@ if "    disabled\n" not in svc_block:
         1,
     )
 modem_data = modem_data[:svc_start] + svc_block + modem_data[svc_end:]
-uim_trigger = "on property:init.svc.vendor.modem-uim-selection=stopped\\n    start vendor.modemmanager\\n"
+uim_trigger = "on property:init.svc.vendor.modem-uim-selection=stopped\n    start vendor.modemmanager\n"
 if uim_trigger not in modem_data:
-    modem_data = modem_data.rstrip() + "\\n\\n" + uim_trigger
+    modem_data = modem_data.rstrip() + "\n\n" + uim_trigger
 modem_rc.write_text(modem_data)
 
 radio_rc = mm_root / "android.hardware.radio.rc"
@@ -170,7 +170,7 @@ if "on property:init.svc.vendor.modemmanager=running" not in read(radio_rc):
     raise SystemExit("Radio HAL start ordering was not installed")
 if "on property:init.svc.vendor.modem-uim-selection=stopped" not in read(modem_rc):
     raise SystemExit("ModemManager is not gated on UIM selection completion")
-if "    disabled\\n" not in read(modem_rc)[read(modem_rc).find("service vendor.modemmanager "):]:
+if "    disabled\n" not in read(modem_rc)[read(modem_rc).find("service vendor.modemmanager "):]:
     raise SystemExit("ModemManager is not disabled until UIM selection completes")
 
 print("Patched YSL modem services: pd-mapper, tqftpserv, rmtfs, ModemManager and AIDL radio HAL")
