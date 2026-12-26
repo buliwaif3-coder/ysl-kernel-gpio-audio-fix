@@ -93,7 +93,7 @@ require("init.svc.vendor.rmtfs=running" in uim_rc,
 require("on property:init.svc.vendor.modem-uim-selection=stopped" in modem_rc and
         "    disabled" in modem_rc[modem_rc.find("service vendor.modemmanager "):],
         "ModemManager waits until the UIM selection helper completes")
-\nreport = [
+report = [
     "YSL mainline QRTR radio integration preflight",
     "STATUS=PATCHED_AND_STATICALLY_VERIFIED_NOT_BUILT_OR_DEVICE_TESTED",
     "This check validates pinned sources, Soong module names, AOSPExt QRTR flags, and init ordering.",
