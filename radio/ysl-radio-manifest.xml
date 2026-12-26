@@ -8,20 +8,10 @@
              remote="ysl-github"
              revision="238c95aa55742e824b1be06f405db3bb10cb87f5" />
 
-    <project name="sm4250-bengal/android_external_linux_msm_tqftpserv.git"
-             path="external/linux-msm/tqftpserv"
-             remote="ysl-github"
-             revision="ab12b894dc94e36cf15bc834e234c8fd771297fb" />
-
     <project name="sm4250-bengal/android_external_linux_msm_rmtfs.git"
              path="external/linux-msm/rmtfs"
              remote="ysl-github"
              revision="4ec1b1c9e564210c336e96f86ee1bda37756d02d" />
-
-    <project name="linux-msm/pd-mapper.git"
-             path="external/linux-msm/pd-mapper"
-             remote="ysl-github"
-             revision="34ae9570a7ab70850c84ba65bcc6994a73eabc79" />
 
     <!-- QRTR GLib transport required by libqmi and ModemManager. -->
     <project name="me-cafebabe-aosp-mainline/android_external_libqrtr-glib.git"
