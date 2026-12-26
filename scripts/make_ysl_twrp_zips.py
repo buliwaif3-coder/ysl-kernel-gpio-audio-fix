@@ -91,10 +91,10 @@ else
 fi
 
 ui_print "Writing YSL-aware LK2nd + Linux 7.1.3 boot image..."
-dd if="$TMP/boot.img" of="$BOOT_DEV" bs=2048 count=8390 || abort "Boot partition write failed"
+dd if="$TMP/boot.img" of="$BOOT_DEV" bs=2048 count=8389 || abort "Boot partition write failed"
 sync
 
-dd if="$BOOT_DEV" of="$TMP/readback.img" bs=2048 count=8390 || abort "Boot readback failed"
+dd if="$BOOT_DEV" of="$TMP/readback.img" bs=2048 count=8389 || abort "Boot readback failed"
 READBACK_SHA="$(sha256_file "$TMP/readback.img")" || abort "Cannot hash boot readback"
 [ "$READBACK_SHA" = "$EXPECTED_SHA" ] || abort "Boot readback hash mismatch; use the restore ZIP"
 
