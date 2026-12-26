@@ -80,12 +80,12 @@ part of the Linux 7.1.3 mainline integration path.
 
 ## Pinned source projects
 
-See `ysl-radio-manifest.xml`. It pins the QRTR C library, RMTFS, QRTR GLib
-transport, the mainline AIDL radio HAL, and q6voiced. The base mainline
-manifest already supplies `device/xiaomi/mi89xx-mainline`; the patch script
-updates its `mi8953_a/init/init.mi8953_a.rc` in place, avoiding a duplicate
-repo project. The base GloDroid/AOSPExt source set supplies D-Bus, GLib,
-libgudev, libqmi, and ModemManager.
+See `ysl-radio-manifest.xml`. It pins only the three additional projects:
+QRTR GLib transport, the mainline AIDL radio HAL, and q6voiced. The base
+mainline manifest already supplies `device/mainline/qcom-common`,
+`hardware/mainline/qcom`, and `device/xiaomi/mi89xx-mainline`, including
+QRTR C, RMTFS, and their policy. The base AOSPExt source set supplies D-Bus,
+GLib, libgudev, libqmi, and ModemManager.
 
 ## Integration sequence
 
