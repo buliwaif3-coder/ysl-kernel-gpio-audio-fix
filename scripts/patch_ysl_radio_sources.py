@@ -59,8 +59,7 @@ insert_after_once(
 )
 
 
-# Use the base mainline qcom-common RMTFS binary and its -r/-s flags. Set the
-# firmware-class root to the YSL modem partition mount before remoteproc runs.
+# Set the firmware-class path before any remoteproc firmware request.
 rmtfs_rc = qcom_common_root / "init/rmtfs.rc"
 rmtfs_data = read(rmtfs_rc)
 firmware_action = (
@@ -73,16 +72,22 @@ if firmware_action not in rmtfs_data:
     rmtfs_rc.write_text(firmware_action + "\n" + rmtfs_data)
 
 
-# Start RMTFS after vendor modules are loaded but before remoteproc is triggered.
-device_init = device_root / "init/init.mi8953_a.rc"
-write_once(
-    device_init,
-    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n    trigger start_all_remoteproc\n",
-    "    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -s -d /vendor/lib/modules --all=/vendor/etc/modules.load.normal\n"
+# qcom-common starts modem services after start_all_remoteproc. Keep that
+# ordering, but for YSL start only rmnet + QRTR + RMTFS (not PDR/TFTP/MM).
+mainline_rc = qcom_common_root / "init/init.mainline.qcom.rc"
+generic_start = "    start vendor.modemmanager\n"
+ysl_start = (
+    "\n"
+    "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0\n"
+    "    exec - root -- /vendor/bin/modprobe rmnet.ko\n"
     "    exec - root -- /vendor/bin/qrtr-cfg 1\n"
     "    start vendor.rmtfs\n"
-    "    trigger start_all_remoteproc\n",
-    "start RMTFS before MSM8953 remoteproc",
+)
+insert_after_once(
+    mainline_rc,
+    generic_start,
+    ysl_start,
+    "add MSM8953 YSL-only modem service action",
 )
 
 
@@ -142,15 +147,20 @@ if firmware_action not in rmtfs_data:
     raise SystemExit("YSL firmware-class path was not installed")
 if "service vendor.rmtfs /vendor/bin/rmtfs -o /dev/block/by-name -P -r -s" not in rmtfs_data:
     raise SystemExit("qcom-common RMTFS command must retain read-only EFS and remoteproc sync")
-rmtfs_start = rmtfs_data.find("service vendor.rmtfs ")
-if rmtfs_start < 0 or "    disabled\n" not in rmtfs_data[rmtfs_start:]:
+if "    disabled\n" not in rmtfs_data[rmtfs_data.find("service vendor.rmtfs "):]:
     raise SystemExit("qcom-common RMTFS service must remain disabled for explicit start")
 
-device_init_data = read(device_init)
-rmtfs_start_index = device_init_data.find("    start vendor.rmtfs")
-remoteproc_start_index = device_init_data.find("    trigger start_all_remoteproc")
-if rmtfs_start_index < 0 or remoteproc_start_index < 0 or rmtfs_start_index > remoteproc_start_index:
-    raise SystemExit("RMTFS must start before the MSM8953 remoteproc trigger")
+mainline_data = read(mainline_rc)
+if "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0" not in mainline_data:
+    raise SystemExit("YSL modem service action was not installed")
+ysl_action = mainline_data.split(
+    "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0", 1
+)[1].split("\non ", 1)[0]
+for required in ("modprobe rmnet.ko", "qrtr-cfg 1", "start vendor.rmtfs"):
+    if required not in ysl_action:
+        raise SystemExit(f"YSL modem service action is missing: {required}")
+if "start vendor.pd-mapper" in ysl_action or "start vendor.tqftpserv" in ysl_action:
+    raise SystemExit("YSL modem action must not start generic PDR/TFTP services")
 
 if "include $(DEVICE_PATH)/mi8953_a/ysl-radio-board.mk" not in read(board_config):
     raise SystemExit("YSL BoardConfig fragment was not included")
@@ -168,4 +178,4 @@ if "    disabled\n" not in read(modem_rc)[read(modem_rc).find("service vendor.mo
 if "on property:init.svc.vendor.modemmanager=running" not in read(radio_rc):
     raise SystemExit("Radio HAL start ordering was not installed")
 
-print("Patched qcom-common RMTFS, MSM8953 init ordering, device integration, UIM-gated ModemManager and AIDL radio HAL")
+print("Patched qcom-common firmware path and MSM8953 YSL modem action, device fragments, UIM-gated ModemManager and AIDL radio HAL")
