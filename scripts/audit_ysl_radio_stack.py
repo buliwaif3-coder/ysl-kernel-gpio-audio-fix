@@ -18,6 +18,22 @@ for project in projects:
 product = Path("radio/ysl-radio-product.mk").read_text()
 
 device_root = Path("device/xiaomi/mi89xx-mainline/mi8953_a")
+shared_device_root = Path("device/xiaomi/mi89xx-mainline")
+products = (shared_device_root / "AndroidProducts.mk").read_text()
+lineage_product = (device_root / "lineage_mi8953_a.mk").read_text()
+target_device = (device_root / "device.mk").read_text()
+target_board = (device_root / "BoardConfig.mk").read_text()
+require("lineage_mi8953_a:$(LOCAL_DIR)/mi8953_a/lineage_mi8953_a.mk" in products,
+        "Lineage 24 lunch product lineage_mi8953_a is declared")
+require("PRODUCT_NAME := lineage_mi8953_a" in lineage_product and
+        "PRODUCT_DEVICE := mi8953_a" in lineage_product and
+        "full_base_telephony.mk" in lineage_product,
+        "Lineage product is a phone target with telephony enabled")
+require("TARGET_RADIO_HAL := mm-radio" in target_device,
+        "mi8953_a selects the mm-radio HAL implementation")
+require("kernel/mainline/msm8953-mainline" in target_board and
+        "qcom/msm8953-xiaomi-ysl" in target_board,
+        "mi8953_a target uses the MSM8953 mainline kernel and includes YSL DTB")
 board_config = (device_root / "BoardConfig.mk").read_text()
 device_product = (device_root / "device.mk").read_text()
 require("include device/xiaomi/mi89xx-mainline/mi8953_a/ysl-radio-board.mk" in board_config,
