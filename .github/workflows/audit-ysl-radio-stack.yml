@@ -91,7 +91,7 @@ jobs:
       - name: Compile patched q6voiced against pinned tinyalsa and D-Bus headers
         run: |
           set -euo pipefail
-          gcc -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers \
+          gcc -std=gnu11 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers \
             -fsyntax-only $(pkg-config --cflags dbus-1) \
             -Iexternal/tinyalsa/include external/q6voiced/src/q6voiced.c
           echo "PASS: patched q6voiced C source compiles against pinned LineageOS tinyalsa and system D-Bus headers"
