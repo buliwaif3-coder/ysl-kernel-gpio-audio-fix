@@ -71,6 +71,39 @@ jobs:
               dtb = b[dtstart:dtstart + dt_size] if dt_size else b""
               Path(f"{name}-header-kernel.bin").write_bytes(kernel)
               Path(f"{name}-header-dtb.bin").write_bytes(dtb)
+              # LK2nd stores the real Android boot image at a 512 KiB partition offset.
+              android_headers = [m.start() for m in re.finditer(b"ANDROID!", b)]
+              log(f"all_android_boot_header_offsets={android_headers}")
+              for idx, inner_off in enumerate(android_headers[1:], start=1):
+                  ik = u32(b, inner_off + 8)
+                  ir = u32(b, inner_off + 16)
+                  isec = u32(b, inner_off + 24)
+                  ipage = u32(b, inner_off + 36)
+                  idt = u32(b, inner_off + 40)
+                  if ipage not in (2048, 4096, 8192, 16384):
+                      log(f"inner_header@{inner_off}=invalid_page_size:{ipage}")
+                      continue
+                  ikoff = inner_off + ipage
+                  iro = ikoff + align(ik, ipage)
+                  iseo = iro + align(ir, ipage)
+                  idto = iseo + align(isec, ipage)
+                  ikernel = b[ikoff:ikoff + ik]
+                  iramdisk = b[iro:iro + ir]
+                  idtb = b[idto:idto + idt] if idt else b""
+                  Path(f"{name}-inner-kernel-{idx}.bin").write_bytes(ikernel)
+                  Path(f"{name}-inner-ramdisk-{idx}.bin").write_bytes(iramdisk)
+                  Path(f"{name}-inner-dtb-{idx}.bin").write_bytes(idtb)
+                  cmdline = b[inner_off + 64:inner_off + 64 + 512].split(b"\x00", 1)[0]
+                  extra = b[inner_off + 608:inner_off + 608 + 1024].split(b"\x00", 1)[0]
+                  log(f"=== inner Android boot header #{idx} at {inner_off} ===")
+                  log(f"kernel_size={ik} ramdisk_size={ir} second_size={isec} page_size={ipage} dt_size={idt}")
+                  log(f"kernel_offset={ikoff} ramdisk_offset={iro} second_offset={iseo} dtb_offset={idto}")
+                  log(f"inner_kernel_prefix={ikernel[:16].hex()} inner_kernel_sha256={hashlib.sha256(ikernel).hexdigest()}")
+                  log(f"inner_ramdisk_bytes={len(iramdisk)} inner_dtb_prefix={idtb[:16].hex()}")
+                  log(f"inner_cmdline={cmdline.decode(errors='replace')}")
+                  log(f"inner_extra_cmdline={extra.decode(errors='replace')}")
+                  if idtb:
+                      log(f"inner_dtb_device_strings={ascii_hits(idtb, [b"xiaomi,ysl", b"msm8953-xiaomi-ysl", b"motorola-potter"])}")
               log(f"=== {name}.img Android header ===")
               log(f"bytes={len(b)} legacy_page={page} kernel_size={ksize} ramdisk_size={rsize} second_size={second_size} dt_size={dt_size}")
               log(f"kernel_offset={kstart} ramdisk_offset={rstart} second_offset={second_start} dtb_offset={dtstart}")
@@ -167,6 +200,8 @@ jobs:
           log("NOTE: this audit reports binary evidence only; it does not prove which DTB LK2nd passes at runtime.")
           Path("boot-handoff-audit.txt").write_text("\n".join(report) + "\n")
           PY
+          cp boot.img boot.img.audit-copy
+          cp recovery.img recovery.img.audit-copy
 
       - name: Upload boot handoff evidence (NO FLASH)
         uses: actions/upload-artifact@v4
@@ -175,6 +210,14 @@ jobs:
           path: |
             boot-handoff-audit.txt
             kernel.config
+            boot.img.audit-copy
+            recovery.img.audit-copy
+            boot-inner-kernel-*.bin
+            boot-inner-ramdisk-*.bin
+            boot-inner-dtb-*.bin
+            recovery-inner-kernel-*.bin
+            recovery-inner-ramdisk-*.bin
+            recovery-inner-dtb-*.bin
             boot-header-kernel.bin
             boot-header-dtb.bin
             boot-appended-linux.bin
