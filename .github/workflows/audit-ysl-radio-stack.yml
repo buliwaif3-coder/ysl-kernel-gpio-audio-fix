@@ -1,0 +1,100 @@
+name: YSL mainline QRTR radio integration preflight
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "radio/**"
+      - "scripts/patch_aospext_qrtr.py"
+      - "scripts/patch_ysl_radio_sources.py"
+      - "scripts/audit_ysl_radio_stack.py"
+      - ".github/workflows/audit-ysl-radio-stack.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout YSL integration patches
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned AOSPExt source
+        uses: actions/checkout@v4
+        with:
+          repository: GloDroid/aospext
+          ref: 44a971c1f4c0a1100ec7a7fdfc4159387675f01e
+          path: external-aospext
+
+      - name: Checkout pinned QRTR and modem service sources
+        uses: actions/checkout@v4
+        with:
+          repository: sm4250-bengal/android_external_linux_msm_qrtr
+          ref: 238c95aa55742e824b1be06f405db3bb10cb87f5
+          path: external/linux-msm/qrtr
+
+      - uses: actions/checkout@v4
+        with:
+          repository: sm4250-bengal/android_external_linux_msm_tqftpserv
+          ref: ab12b894dc94e36cf15bc834e234c8fd771297fb
+          path: external/linux-msm/tqftpserv
+
+      - uses: actions/checkout@v4
+        with:
+          repository: sm4250-bengal/android_external_linux_msm_rmtfs
+          ref: 4ec1b1c9e564210c336e96f86ee1bda37756d02d
+          path: external/linux-msm/rmtfs
+
+      - uses: actions/checkout@v4
+        with:
+          repository: linux-msm/pd-mapper
+          ref: 34ae9570a7ab70850c84ba65bcc6994a73eabc79
+          path: external/linux-msm/pd-mapper
+
+      - uses: actions/checkout@v4
+        with:
+          repository: me-cafebabe-aosp-mainline/android_external_libqrtr-glib
+          ref: be40d2d222fcdf2581a4e947db8b09984d7d4deb
+          path: external/libqrtr-glib
+
+      - uses: actions/checkout@v4
+        with:
+          repository: me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio
+          ref: b432d06d718c2a441465eb6f42299f9773c16a75
+          path: hardware/mainline/mm-radio
+
+      - name: Apply YSL QRTR and init-service patches
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/patch_aospext_qrtr.py scripts/patch_ysl_radio_sources.py scripts/audit_ysl_radio_stack.py
+          python3 scripts/patch_aospext_qrtr.py
+          python3 scripts/patch_ysl_radio_sources.py
+
+      - name: Audit modules, manifest pins, QRTR flags and init ordering
+        run: |
+          set -euo pipefail
+          python3 scripts/audit_ysl_radio_stack.py
+          for d in external-aospext external/linux-msm/qrtr external/linux-msm/tqftpserv external/linux-msm/rmtfs external/linux-msm/pd-mapper external/libqrtr-glib hardware/mainline/mm-radio; do
+            git -C "$d" diff --check
+          done
+          {
+            echo "AOSPExt=$(git -C external-aospext rev-parse HEAD)"
+            echo "libqrtr=$(git -C external/linux-msm/qrtr rev-parse HEAD)"
+            echo "tqftpserv=$(git -C external/linux-msm/tqftpserv rev-parse HEAD)"
+            echo "rmtfs=$(git -C external/linux-msm/rmtfs rev-parse HEAD)"
+            echo "pd-mapper=$(git -C external/linux-msm/pd-mapper rev-parse HEAD)"
+            echo "libqrtr-glib=$(git -C external/libqrtr-glib rev-parse HEAD)"
+            echo "mm-radio=$(git -C hardware/mainline/mm-radio rev-parse HEAD)"
+          } > YSL-radio-source-commits.txt
+
+      - name: Upload radio integration preflight report
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSL-mainline-QRTR-radio-integration-preflight-NOT-BUILT
+          path: |
+            YSL-radio-integration-preflight.txt
+            YSL-radio-source-commits.txt
+          if-no-files-found: error
+          retention-days: 30
