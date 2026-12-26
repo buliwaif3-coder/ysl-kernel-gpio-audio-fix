@@ -107,9 +107,10 @@ require("on start_modem_services && property:vendor.qcom.soc.enable_modem_servic
 ysl_action = mainline_rc.split(
     "on start_modem_services && property:vendor.qcom.soc.enable_modem_services=0", 1
 )[1].split("\non ", 1)[0]
-require("modprobe rmnet.ko" in ysl_action and "qrtr-cfg 1" in ysl_action and
+require("exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -d /vendor/lib/modules rmnet.ko" in ysl_action and
+        "exec - root -- /vendor/bin/qrtr-cfg 1" in ysl_action and
         "start vendor.rmtfs" in ysl_action,
-        "YSL action loads rmnet, configures QRTR and starts RMTFS")
+        "YSL action loads rmnet with the upstream SELinux domain/module path, configures QRTR and starts RMTFS")
 require("start vendor.pd-mapper" not in ysl_action and
         "start vendor.tqftpserv" not in ysl_action,
         "YSL action skips generic PDR/TFTP services")
