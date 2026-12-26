@@ -225,8 +225,9 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
   permissions. That is a different downstream QCRIL stack and is not reused
   by the mainline integration.
 - Added pinned MIT-licensed `alexander-pav/q6voiced` to the mainline radio
-  manifest. AOSPExt now builds it against D-Bus and tinyalsa; the vendor init
-  service waits for `vendor.dbus-daemon` before starting. The initial PCM
+  manifest. An AOSPExt Meson recipe is defined to build it against D-Bus and
+  tinyalsa; the vendor init service waits for `vendor.dbus-daemon` before
+  starting. The initial PCM
   selection is card 0/device 4, matching the MSM8953 postmarketOS device
   package. This value still needs verification on YSL.
 - MSM8953 postmarketOS support also identifies `msm-modem-uim-selection`
@@ -234,11 +235,13 @@ Both ZIPs passed shell syntax checks and archive inspection. They are **not devi
   selector that probes `qrtr://0`, selects the first present USIM application,
   and gates ModemManager startup until the selector exits. It is source-audited
   but not yet tested against YSL modem firmware.
-- The MSM8953-specific init override sets
+- The MSM8953-specific product override sets
   `ro.vendor.qcom.soc.enable_modem_services=0` to suppress the generic
-  GloDroid startup of `pd-mapper` and `tqftpserv`. The YSL init fragment
-  configures QRTR and starts only RMTFS, matching the MSM8953 reference package.
-  This decision is source-based and still needs device validation.
+  GloDroid startup of `pd-mapper` and `tqftpserv`. The native
+  `mi8953_a/init/init.mi8953_a.rc` patch configures QRTR and starts RMTFS
+  before `start_all_remoteproc`. RMTFS uses the mounted
+  `/vendor/firmware_mnt` path and read-only EFS mode (`-r`) for the first
+  flight. This is source-audited and still needs device validation.
 
 The radio branch has static preflight coverage only. No full Android image,
 radio daemon, SIM, SMS, data session, or voice call has been built/tested on
