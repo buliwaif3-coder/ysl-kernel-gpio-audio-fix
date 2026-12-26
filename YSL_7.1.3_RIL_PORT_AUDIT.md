@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-This is a source/image audit only. No kernel build, flashable ZIP, boot image, or device write was performed. The working RR + golden 4.19 setup remains untouched.
+This document began as a source/image audit. The later radio integration adds source patches and static CI checks, but no complete Android radio image or daemon has been built and no device partition has been written. A separate LK2nd boot candidate and guarded TWRP test/restore ZIP are documented in `YSL_MAINLINE_713_PLATFORM_STATUS.md`. The golden 4.19 setup remains untouched.
 
 Audited inputs:
 - Exact LineageOS 24 mainline vendor image reconstructed from the release payload and included in the CI artifact `Lineage-24-vendor-audit.zip`.
@@ -28,16 +28,16 @@ ELF inspection of `libreference-ril.so`:
 - Depends on `liblog.so`, `libcutils.so`, `libutils.so`, `libril.so`, `librilutils.so`, `libc++.so`, `libc.so`, `libm.so`, and `libdl.so`.
 - Embedded strings explicitly reference `/dev/qmi`, including open/read/write error paths. This is a userspace RIL that expects a QMI character-device endpoint; it is not evidence of a complete working radio stack by itself.
 
-Vendor init does some modem transport setup:
-- For `MSM8953`, `init.mainline.qcom.msm8953.rc` sets `ro.vendor.qcom.soc.enable_modem_services=1`.
-- `init.mainline.qcom.rc` then runs `qrtr-cfg 1`, and attempts to start `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`.
-- The audited vendor image includes the QRTR/QMI modules and the `qrtr-cfg` binary.
+Vendor init does modem transport setup:
+- For `MSM8953`, `init.mainline.qcom.msm8953.rc` sets `ro.vendor.qcom.soc.enable_modem_services=1`; the MSM8953 product fragment also defaults `vendor.qcom.soc.enable_modem_services` to 1.
+- The qcom-common `init.mainline.qcom.rc` runs the `start_modem_services` action after the remoteproc sequence. Its generic action loads `rmnet.ko`, runs `qrtr-cfg 1`, and starts the generic modem services.
+- The audited prebuilt vendor image includes the QRTR/QMI/RMNET modules and `qrtr-cfg`; the userspace providers are supplied by the mainline qcom-common/hardware source projects during the full Android build, not by that vendor blob alone.
 
 Important gaps in the audited vendor partition:
 - Its `etc/vintf/manifest.xml` contains only the manifest header, target level and sepolicy version; it declares no radio HAL.
 - The vendor init files inspected do not declare/start `rild`, `libreference-ril`, an Android Radio AIDL service, ModemManager, or mm-radio.
 - The vendor artifact inventory did not contain `ModemManager`, `libqmi-glib`, `libqrtr-glib`, `android.hardware.mm-radio-service`, or their init/VINTF integration. These could still exist in system/system_ext; that partition must be checked before concluding they are absent from the complete ROM.
-- The vendor init references `vendor.pd-mapper`, `vendor.tqftpserv`, and `vendor.rmtfs`, but their service declarations/binaries were not present in the audited vendor artifact listing. Their actual providers and runtime availability remain to be traced across all partitions.
+- The extracted vendor partition alone did not contain the modem service binaries/RCs. The base mainline source tree supplies qcom-common init/sepolicy and `hardware/mainline/qcom` QRTR/RMTFS modules. The YSL radio integration suppresses the generic property-1 start action and starts only rmnet, QRTR configuration and RMTFS on the property-0 action; ModemManager is started later, after UIM selection.
 
 ## Kernel transport compatibility
 
@@ -138,7 +138,7 @@ The user's fork `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, 
 
 GloDroid's integration pattern enables D-Bus, GLib, libgudev, libqmi, libqrtr, libmbim, ModemManager and the mm-radio service through AOSPExt/product configuration. The manifest pins D-Bus 1.15.2, libqmi 1.33.2, ModemManager commit `aa28fc7a9ea67df99229a4d72ff2294d5bbbe456`, GLib commit `5218765de210fe3f873af2d12bb605cf235031c5` and libgudev 237. These are integration references, not yet built or validated on MSM8953/YSL.
 
-The next concrete blockers are: verify the missing MSM8953 firmware service providers in system/APEX; reproduce the paired kernel config and module ABI; then build and integrate the QRTR-native userspace/HAL and test modem discovery on device. No RIL integration, kernel compile, flashable ZIP or device write has been performed.
+The remaining concrete blockers are: build the QRTR-native userspace/HAL in the full Android tree; validate the modem firmware and EFS access at runtime; then test SIM discovery, network registration, SMS, mobile data and calls on YSL. Source-level radio integration and static CI checks now exist, but no complete radio image or daemon has been built and no device write has been performed.
 
 
 ## Exact mainline modem service gap and firmware path (2026-12-26)
@@ -150,15 +150,19 @@ The exact Linux 7.1.3 config was extracted from the embedded IKCONFIG block in t
 - `CONFIG_QRTR=m`, `CONFIG_QRTR_SMD=m`, `CONFIG_QCOM_QMI_HELPERS=m`.
 - `CONFIG_QCOM_RMTFS_MEM=m`, `CONFIG_QCOM_Q6V5_MSS=m`.
 - `CONFIG_QCOM_PDR_HELPERS=m`, `CONFIG_QCOM_PDR_MSG=m`.
-- `CONFIG_QCOM_PD_MAPPER` is not set. The userspace `pd-mapper` daemon is therefore required for this exact kernel configuration; the kernel's PDR helper modules do not replace it.
+- `CONFIG_QCOM_PD_MAPPER` is not set, while the PDR helper modules are enabled. This alone does not prove that userspace `pd-mapper` is required by the MSM8953 modem firmware. The MSM8953-specific postmarketOS reference package uses QRTR, RMTFS, UIM selection and q6voiced without a userspace PD mapper or TFTP service. The YSL port therefore does not start generic PDR/TFTP daemons unless runtime logs show the modem requests them.
 
-The vendor init calls `start vendor.pd-mapper`, `start vendor.tqftpserv`, and `start vendor.rmtfs`, but the full vendor and system/system_ext/product inventories contain none of those binaries or service definitions. The vendor contains `qrtr-cfg` and `rmtfs_mem.ko`, but not the userspace daemons. This is a confirmed missing layer in the paired release.
+The qcom-common source tree supplies the `rmtfs` service and its SELinux policy; `hardware/mainline/qcom` supplies the QRTR and RMTFS Android modules. The YSL overlay sets both modem-service properties to 0 and adds a property-0 action after `start_all_remoteproc` that loads `rmnet.ko`, runs `qrtr-cfg 1`, and starts qcom-common RMTFS only. RMTFS uses `-o /dev/block/by-name -P -r -s`: read-only EFS plus synchronization with the modem remoteproc. Its firmware-class path is set to `/vendor/firmware_mnt`, matching the YSL fstab.
 
-Android packaging candidates inspected:
+The exact YSL DTB in the boot candidate has also been inspected: the MPSS remoteproc node is `qcom,msm8953-mss-pil` with `status = "okay"`, and the MPSS/MBA/RMTFS reserved-memory regions are present. This confirms the DTB side structurally, not runtime modem startup.
 
-- `linux-msm/pd-mapper`: upstream Android.bp exists; no init_rc is supplied. Add a `vendor.pd-mapper` service definition in the device overlay.
-- `sm4250-bengal/android_external_linux_msm_tqftpserv`, branch `bengal-24.0`: Android.bp and `tqftpserv.rc`; its path translator supports `/readonly/vendor/firmware_mnt/image/`, matching the paired vendor fstab.
-- `sm4250-bengal/android_external_linux_msm_rmtfs`, branch `bengal-24.0`: Android.bp and `rmtfs.rc`; its first-test service uses read-only EFS mode `-r`, partition lookup by name and `libqrtr`.
+Current Android integration sources:
+
+- Base `device/mainline/qcom-common`: RMTFS init service, firmware-class path hook, and RMTFS/QRTR SELinux policy.
+- Base `hardware/mainline/qcom`: QRTR C library and RMTFS Android.bp modules.
+- `me-cafebabe-aosp-mainline/android_external_libqrtr-glib`: GLib QRTR transport for libqmi and ModemManager.
+- `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`: AIDL Radio HAL backed by ModemManager.
+- `alexander-pav/q6voiced`: Q6DSP voice-call PCM activation helper.
 - The user's `me-cafebabe-aosp-mainline/android_hardware_mainline_mm-radio`, branch `lineage-24.0`: Android AIDL Radio v3 service. It still requires the full ModemManager/D-Bus/libqmi/libqrtr userspace and product/VINTF/SELinux integration.
 
 No modem daemon has been built or integrated and no YSL runtime test has been performed. Before using the rmtfs service, verify that YSL exposes `modemst1`, `modemst2`, `fsg`, and `fsc` under `/dev/block/by-name`.
